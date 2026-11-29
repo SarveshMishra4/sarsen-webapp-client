@@ -151,8 +151,8 @@ export const RAISE_CAPITAL_DATA: RaiseCapitalData =
   targetedFor: 'Founders raising equity, grants or alternative funding who are tired of guessing – and want a calculated ask, the right investors, a story backed by numbers, and a pipeline that keeps moving after the first meeting.',
   problemStatement: 'Most founders build a list, send cold emails, and wait. What comes back is silence, “you are too early”, or a first meeting that goes nowhere. Investors don’t back a vision on its own – they back calculated numbers. In 21 days, we rebuild your raise from zero: the right amount, the right investors, a story that holds up under questioning, and terms you fully understand before you sign.',
   excerpt: 'In 21 days you go from “how much should we raise?” to walking into investor meetings with a calculated answer. Your fund size is tied to real milestones, every rupee is allocated line by line, and you know your valuation and dilution before anyone asks. You get Investor Access to the 25 most relevant investors and Grants Access to the 5 most relevant grants – plus an investor-ready deck, a due-diligence file, and the term sheet knowledge to protect your ownership.',
-  price: 780000,            // Rs. 7,800 (stored in paise) — must match the Service document in MongoDB
-  priceDisplay: 'Rs. 7800',
+  price: 256000,            // Rs. 256,000 (stored in paise) — must match the Service document in MongoDB
+  priceDisplay: 'Rs. 2560',
   duration: '3 Weeks',
   deliveryFormat: '4-6 Sessions',
 
