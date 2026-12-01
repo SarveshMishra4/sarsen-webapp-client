@@ -3,11 +3,18 @@
 /**
  * CareerCounselingPage.tsx
  * ─────────────────────────────────────────────────────────────────
- * INDEPENDENT layout for the Career Counseling & Strategy service.
+ * Career Counseling & Strategy ("Align & Accelerate") service page,
+ * built from the Align & Accelerate brochure, in this order:
  *
- * Currently a copy of the standard service layout (same structure),
- * but it lives on its own: change anything here — sections, styles,
- * order, copy — without touching the other services or Raise Capital.
+ *   1. Hero                          (new motion graphic on the right)
+ *   2. "Less than 1% …"              (animated 100-dot visual + copy)
+ *   3. "Without a plan …"            – bento
+ *   4. "Your personal blueprint"     – bento
+ *   5. "Who is this for?"            – bento
+ *   6. "Delivered in six steps"      – bento
+ *   7. "The world is evolving"       – call to action
+ *   8. FAQ
+ *   9. Final call to action
  *
  * Content comes from ./career-counseling.data.ts
  * Payments  come from ./PurchaseModal (shared, unchanged flow).
@@ -18,116 +25,199 @@ import React, {
   useState,
   useCallback,
   useEffect,
+  useRef,
   FC,
 } from 'react';
 import PurchaseModal from './PurchaseModal';
 import type { CareerCounselingData } from './career-counseling.data';
 
 // ════════════════════════════════════════════════════════════════
-// PAGE HERO — CLOSED LOOP DIAGRAM VISUAL
+// SHARED — tick icon (inline SVG, no external asset) + scroll-in hook
 // ════════════════════════════════════════════════════════════════
 
-const ClosedLoopDiagram: FC = () => {
-  const [mounted, setMounted] = useState(false);
+const TickBox: FC<{ size?: number; bg?: string }> = ({ size = 18, bg = 'rgba(147,197,253,0.15)' }) => (
+  <span
+    aria-hidden="true"
+    style={{
+      width: size,
+      height: size,
+      minWidth: size,
+      borderRadius: 4,
+      background: bg,
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 1,
+    }}
+  >
+    <svg width={size * 0.62} height={size * 0.62} viewBox="0 0 12 12" fill="none" stroke="#93C5FD" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2.5 6.5l2.5 2.5 4.5-5.5" />
+    </svg>
+  </span>
+);
 
+/** Arms an element after mount, then plays once when it scrolls into view. */
+function useScrollIn(threshold = 0.3) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [armed, setArmed] = useState(false);
+  const [play, setPlay] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setMounted(true), 50);
-    return () => clearTimeout(t);
-  }, []);
-
-  // Baseline for both flat runs (with a slight hand-drawn wobble baked into the curve).
-  const baseY = 150;
-  // Flat 1: x 20 → 130   (length ~110)
-  // Loop:   bigger circle, radius ~55, centered around (130, 95)
-  //         built from 4 quarter-circle cubic curves (right half first, then left half),
-  //         each with small offsets from the perfect geometry for a sketched feel
-  // Flat 2: x 130 → 350  (length ~220 — roughly double flat 1)
-  const pathD =
-    'M 20,150 ' +
-    'C 50,147 75,152 100,149 ' +
-    'C 115,148 122,151 130,150 ' +
-    'C 158,151 183,128 186,97 ' +
-    'C 184,66 162,42 131,41 ' +
-    'C 101,40 76,63 74,94 ' +
-    'C 73,123 98,149 129,151 ' +
-    'C 160,148 190,153 220,150 ' +
-    'C 260,147 300,152 350,150';
-
-  return (
-    <div className="w-full max-w-md">
-      <style>{`
-        @keyframes drawLineClosedLoop {
-          from { stroke-dashoffset: 1; }
-          to   { stroke-dashoffset: 0; }
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    setArmed(true);
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setPlay(true);
+          io.disconnect();
         }
-        .draw-line-closed-loop {
-          stroke-dasharray: 1;
-          stroke-dashoffset: 1;
-          animation: drawLineClosedLoop 3s ease-in-out forwards;
-        }
+      },
+      { threshold }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [threshold]);
+  return { ref, armed, play };
+}
 
-        @keyframes loopDotPop {
-          from { opacity: 0; transform: scale(0.3); }
-          to   { opacity: 1; transform: scale(1); }
-        }
-        @keyframes loopDotPulse {
-          0%, 100% { opacity: 0.75; }
-          50%      { opacity: 1; }
-        }
+const Eyebrow: FC<{ rgb: string; children: React.ReactNode }> = ({ rgb, children }) => (
+  <div style={{ marginBottom: '20px' }}>
+    <span style={{ fontSize: '13px', fontWeight: 500, color: `rgba(${rgb},0.6)` }}>{children}</span>
+  </div>
+);
 
-        .loop-dot-0 { animation: loopDotPop 0.35s ease-out 0.3s both, loopDotPulse 2.2s ease-in-out 0.65s infinite; transform-origin: 70px 149px; }
-        .loop-dot-1 { animation: loopDotPop 0.35s ease-out 0.9s both, loopDotPulse 2.2s ease-in-out 1.25s infinite; transform-origin: 183px 100px; }
-        .loop-dot-2 { animation: loopDotPop 0.35s ease-out 1.2s both, loopDotPulse 2.2s ease-in-out 1.55s infinite; transform-origin: 131px 41px; }
-        .loop-dot-3 { animation: loopDotPop 0.35s ease-out 1.5s both, loopDotPulse 2.2s ease-in-out 1.85s infinite; transform-origin: 74px 94px; }
-        .loop-dot-4 { animation: loopDotPop 0.35s ease-out 2.4s both, loopDotPulse 2.2s ease-in-out 2.75s infinite; transform-origin: 240px 149px; }
+const H2: FC<{ a: string; b?: string; mb?: string }> = ({ a, b, mb = '36px' }) => (
+  <h2 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.6rem)', fontWeight: 300, lineHeight: 1.2, color: '#E2EBF5', margin: `0 0 ${mb}` }}>
+    {a}
+    {b && (
+      <>
+        <br />
+        <span style={{ color: '#93C5FD' }}>{b}</span>
+      </>
+    )}
+  </h2>
+);
 
-        .loop-label-0 { animation: loopDotPop 0.35s ease-out 0.35s both; }
-        .loop-label-1 { animation: loopDotPop 0.35s ease-out 0.95s both; }
-        .loop-label-2 { animation: loopDotPop 0.35s ease-out 1.25s both; }
-        .loop-label-3 { animation: loopDotPop 0.35s ease-out 1.55s both; }
-        .loop-label-4 { animation: loopDotPop 0.35s ease-out 2.45s both; }
-      `}</style>
+// ════════════════════════════════════════════════════════════════
+// PAGE HERO — "WHO YOU ARE → THE CAREER THAT PAYS" MOTION GRAPHIC
+// Left: what makes you (Interest, Strengths, Skills).
+// Centre: the Align & Accelerate engine (a slowly turning compass).
+// Right: what it leads to – worked BACKWARDS from Income, as the
+// program does (Income → Path → Market).
+// Lines draw in, the pills land, then a steady flow runs through.
+// Pure SVG + CSS. Flow is switched off for reduced-motion users.
+// ════════════════════════════════════════════════════════════════
 
-      {mounted && (
-        <svg viewBox="0 0 400 210" className="w-full h-auto">
-          <path
-            d={pathD}
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            pathLength={1}
-            className="draw-line-closed-loop"
-          />
+const FLOW_LEFT = ['Interest', 'Strengths', 'Skills'];
+const FLOW_RIGHT = ['Income', 'Path', 'Market'];
+const FLOW_Y = [74, 170, 266];
+const flowIn = (y: number) => `M 134,${y} C 170,${y} 142,170 172,170`;
+const flowOut = (y: number) => `M 228,170 C 258,170 230,${y} 266,${y}`;
 
-          {/* Dot 1 — on the entry flat, just before the loop begins */}
-          <circle cx="70" cy="149" r={4.5} fill="#60a5fa" className="loop-dot-0" style={{ filter: 'drop-shadow(0 0 5px rgba(96,165,250,0.8))' }} />
-          <text x="70" y="169" fill="#93C5FD" fontSize="13" textAnchor="middle" className="loop-label-0">Assess</text>
+const CareerFlowVisual: FC = () => (
+  <div className="w-full max-w-sm">
+    <style>{`
+      @keyframes rcFlDraw { to { stroke-dashoffset: 0; } }
+      @keyframes rcFlPop  { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: scale(1); } }
+      @keyframes rcFlFade { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes rcFlMove { to { stroke-dashoffset: -24; } }
+      @keyframes rcFlSpin { to { transform: rotate(360deg); } }
+      @keyframes rcFlPing { 0% { opacity: 0.6; transform: scale(1); } 100% { opacity: 0; transform: scale(2); } }
+      .rc-fl-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: rcFlDraw 0.7s ease-out forwards; }
+      .rc-fl-node { opacity: 0; transform-box: fill-box; transform-origin: center; animation: rcFlPop 0.5s cubic-bezier(0.22,1,0.36,1) forwards; }
+      .rc-fl-flow { opacity: 0; stroke-dasharray: 2 10; stroke-linecap: round; animation: rcFlFade 0.6s ease-out 2.2s forwards, rcFlMove 1.4s linear 2.2s infinite; }
+      .rc-fl-rose { transform-box: fill-box; transform-origin: center; animation: rcFlSpin 16s linear infinite; }
+      .rc-fl-ping { opacity: 0; transform-box: fill-box; transform-origin: center; animation: rcFlPing 2.6s ease-out 1.4s infinite; }
+      .rc-fl-cap  { opacity: 0; animation: rcFlFade 0.6s ease-out 1.7s forwards; }
+      @media (prefers-reduced-motion: reduce) {
+        .rc-fl-line { stroke-dashoffset: 0; animation: none; }
+        .rc-fl-node, .rc-fl-cap { opacity: 1; animation: none; }
+        .rc-fl-flow, .rc-fl-ping { display: none; }
+        .rc-fl-rose { animation: none; }
+      }
+    `}</style>
 
-          {/* Dot 2 — right half of the loop */}
-          <circle cx="183" cy="100" r={4.5} fill="#60a5fa" className="loop-dot-1" style={{ filter: 'drop-shadow(0 0 5px rgba(96,165,250,0.8))' }} />
-          <text x="200" y="104" fill="#93C5FD" fontSize="13" textAnchor="start" className="loop-label-1">Research</text>
+    <svg
+      viewBox="0 0 400 310"
+      className="w-full h-auto"
+      role="img"
+      aria-label="Interest, strengths and skills flow through Align and Accelerate into income, path and market – your career, worked backwards from the income you want"
+    >
+      <defs>
+        <linearGradient id="rc-fl-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="400" y2="0">
+          <stop offset="0%" stopColor="#3B82F6" />
+          <stop offset="100%" stopColor="#93C5FD" />
+        </linearGradient>
+      </defs>
 
-          {/* Dot 3 — top of the loop */}
-          <circle cx="131" cy="41" r={4.5} fill="#60a5fa" className="loop-dot-2" style={{ filter: 'drop-shadow(0 0 5px rgba(96,165,250,0.8))' }} />
-          <text x="131" y="25" fill="#93C5FD" fontSize="13" textAnchor="middle" className="loop-label-2">Engineer</text>
+      <g className="rc-fl-cap" fontSize="9.5" fontWeight={600} letterSpacing="0.08em" fill="#7A9ABE" textAnchor="middle">
+        <text x="76" y="26">WHO YOU ARE</text>
+        <text x="320" y="26">THE CAREER THAT PAYS</text>
+      </g>
 
-          {/* Dot 4 — left half of the loop */}
-          <circle cx="74" cy="94" r={4.5} fill="#60a5fa" className="loop-dot-3" style={{ filter: 'drop-shadow(0 0 5px rgba(96,165,250,0.8))' }} />
-          <text x="57" y="98" fill="#93C5FD" fontSize="13" textAnchor="end" className="loop-label-3">Adapt</text>
+      {/* lines in (left → core) */}
+      {FLOW_Y.map((y, i) => (
+        <g key={`in-${i}`}>
+          <path d={flowIn(y)} fill="none" stroke="url(#rc-fl-grad)" strokeWidth={2} strokeLinecap="round" pathLength={1} className="rc-fl-line" style={{ animationDelay: `${0.25 + i * 0.15}s` }} />
+          <path d={flowIn(y)} fill="none" stroke="#ffffff" strokeWidth={2.4} className="rc-fl-flow" />
+        </g>
+      ))}
 
-          {/* Dot 5 — midway along the final flat extension */}
-          <circle cx="240" cy="149" r={4.5} fill="#60a5fa" className="loop-dot-4" style={{ filter: 'drop-shadow(0 0 5px rgba(96,165,250,0.8))' }} />
-          <text x="240" y="169" fill="#93C5FD" fontSize="13" textAnchor="middle" className="loop-label-4">Implement</text>
-        </svg>
-      )}
+      {/* lines out (core → right) */}
+      {FLOW_Y.map((y, i) => (
+        <g key={`out-${i}`}>
+          <path d={flowOut(y)} fill="none" stroke="url(#rc-fl-grad)" strokeWidth={2} strokeLinecap="round" pathLength={1} className="rc-fl-line" style={{ animationDelay: `${1.0 + i * 0.15}s` }} />
+          <path d={flowOut(y)} fill="none" stroke="#ffffff" strokeWidth={2.4} className="rc-fl-flow" />
+        </g>
+      ))}
 
-      <p className="text-white/70 text-base text-center mt-4">
-        Full Circle. Strategy Engineered for Results.</p>
-    </div>
-  );
-};
+      {/* the engine */}
+      <g className="rc-fl-node" style={{ animationDelay: '0.8s' }}>
+        <circle className="rc-fl-ping" cx={200} cy={170} r={28} fill="none" stroke="#93C5FD" strokeWidth={1.5} />
+        <circle cx={200} cy={170} r={28} fill="rgba(96,165,250,0.18)" stroke="#93C5FD" strokeWidth={1.5} style={{ filter: 'drop-shadow(0 0 14px rgba(96,165,250,0.55))' }} />
+        <g className="rc-fl-rose">
+          <path d="M200 150 L205.5 170 L200 190 L194.5 170 Z" fill="#ffffff" />
+          <path d="M180 170 L200 164.5 L220 170 L200 175.5 Z" fill="rgba(255,255,255,0.45)" />
+        </g>
+      </g>
+
+      {/* who you are */}
+      {FLOW_LEFT.map((label, i) => (
+        <g key={label} className="rc-fl-node" style={{ animationDelay: `${0.1 + i * 0.15}s` }}>
+          <rect x={18} y={FLOW_Y[i] - 18} width={116} height={36} rx={18} fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.55)" strokeWidth={1.5} />
+          <text x={76} y={FLOW_Y[i] + 5} textAnchor="middle" fontSize="14" fontWeight={600} fill="#E2EBF5">{label}</text>
+        </g>
+      ))}
+
+      {/* the career that pays – Income is the starting point */}
+      {FLOW_RIGHT.map((label, i) => {
+        const isIncome = i === 0;
+        return (
+          <g key={label} className="rc-fl-node" style={{ animationDelay: `${1.55 + i * 0.15}s` }}>
+            <rect
+              x={266} y={FLOW_Y[i] - 18} width={116} height={36} rx={18}
+              fill={isIncome ? '#ffffff' : 'rgba(96,165,250,0.2)'}
+              stroke={isIncome ? '#ffffff' : '#93C5FD'}
+              strokeWidth={1.5}
+              style={isIncome ? { filter: 'drop-shadow(0 0 12px rgba(255,255,255,0.45))' } : undefined}
+            />
+            <text x={isIncome ? 312 : 324} y={FLOW_Y[i] + 5} textAnchor="middle" fontSize="14" fontWeight={isIncome ? 700 : 600} fill={isIncome ? '#0A1E3D' : '#DBEAFE'}>{label}</text>
+            {isIncome && (
+              <path d="M358 79 L364 69 L370 79 M364 69 L364 81" fill="none" stroke="#0A1E3D" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+            )}
+          </g>
+        );
+      })}
+    </svg>
+
+    <p className="rc-fl-cap text-white text-lg text-center mt-2" style={{ fontWeight: 500 }}>
+      Align &amp; Accelerate
+    </p>
+    <p className="rc-fl-cap text-white/60 text-sm text-center mt-1">
+      Who you are, mapped to the career that pays.
+    </p>
+  </div>
+);
 
 interface PageHeroProps {
   service: CareerCounselingData;
@@ -135,8 +225,6 @@ interface PageHeroProps {
 }
 
 const PageHero: FC<PageHeroProps> = ({ service, onBuy }) => {
-  const rgb = service.accentColorRgb;
-
   return (
     <section
       className="relative overflow-hidden pt-24 pb-16 px-4 sm:px-6 lg:px-8"
@@ -167,7 +255,7 @@ const PageHero: FC<PageHeroProps> = ({ service, onBuy }) => {
               <div className="flex items-center gap-3 flex-wrap">
               </div>
 
-              <p className="text-xs text-blue-300/70">
+              <p className="text-sm sm:text-base text-blue-300">
                 {service.tagline}
               </p>
 
@@ -211,14 +299,17 @@ const PageHero: FC<PageHeroProps> = ({ service, onBuy }) => {
               >
                 Get Started
               </button>
+              <p className="text-xs text-gray-500 w-full sm:w-auto">
+                {service.priceDisplay} · {service.duration} · reply within 24 hours
+              </p>
             </div>
           </div>
 
           <div
-            className="relative h-56 sm:h-72 lg:h-[420px] flex items-center justify-center lg:justify-end"
+            className="relative min-h-[22rem] sm:min-h-[26rem] lg:min-h-0 lg:h-[420px] flex items-center justify-center lg:justify-end"
             aria-hidden="true"
           >
-            <ClosedLoopDiagram />
+            <CareerFlowVisual />
           </div>
         </div>
       </div>
@@ -227,71 +318,111 @@ const PageHero: FC<PageHeroProps> = ({ service, onBuy }) => {
 };
 
 // ════════════════════════════════════════════════════════════════
-// CHALLENGE WE SOLVE – 80/20 SPLIT, RESPONSIVE STACK ON MOBILE
+// SECTION 2 — "LESS THAN 1%"
+// 100 dots, one of them smaller and glowing: fewer than one in a
+// hundred. Dots ripple in when scrolled into view.
 // ════════════════════════════════════════════════════════════════
 
-const ExcerptSection: FC<{ service: CareerCounselingData }> = ({ service }) => {
+const DOT_HIT = 36;
+const DOTS = Array.from({ length: 100 }, (_, i) => ({ i, wave: (i % 10) + Math.floor(i / 10) }));
+
+const RaritySection: FC<{ service: CareerCounselingData }> = ({ service }) => {
+  const r = service.rarity;
   const rgb = service.accentColorRgb;
-  const ac = service.accentColor;
+  const { ref, armed, play } = useScrollIn(0.35);
+  if (!r) return null;
 
   return (
-    <section
-      className="svc-py-72"
-      style={{
-        backgroundColor: '#061528',
-      }}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div style={{ marginBottom: '40px' }}>
-          <span style={{
-            fontSize: '13px',
-            fontWeight: 500,
-            color: `rgba(${rgb},0.6)`,
-          }}>
-            The challenge we solve
-          </span>
-        </div>
+    <section className="svc-py-72" style={{ backgroundColor: '#061528' }}>
+      <style>{`
+        .rc-ra-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          gap: 56px;
+          align-items: center;
+        }
+        .rc-ra-grid {
+          display: grid;
+          grid-template-columns: repeat(10, minmax(0, 1fr));
+          gap: clamp(6px, 1.2vw, 12px);
+          width: 100%;
+          max-width: 380px;
+        }
+        .rc-ra-cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; position: relative; }
+        .rc-ra-dot {
+          width: 100%; height: 100%;
+          border-radius: 50%;
+          background: rgba(147,197,253,0.22);
+        }
+        .rc-ra-hit {
+          position: absolute;
+          width: 38%; height: 38%;
+          border-radius: 50%;
+          background: #ffffff;
+          box-shadow: 0 0 14px 3px rgba(147,197,253,0.9);
+        }
+        .rc-ra-ping {
+          position: absolute;
+          width: 100%; height: 100%;
+          border-radius: 50%;
+          border: 1.5px solid #93C5FD;
+          opacity: 0;
+        }
+        .rc-ra-armed .rc-ra-dot  { opacity: 0; transform: scale(0.3); }
+        .rc-ra-armed .rc-ra-hit  { opacity: 0; transform: scale(0.2); }
+        .rc-ra-armed.rc-ra-play .rc-ra-dot {
+          opacity: 1; transform: scale(1);
+          transition: opacity 0.4s ease-out calc(var(--w) * 38ms), transform 0.5s cubic-bezier(0.22,1,0.36,1) calc(var(--w) * 38ms);
+        }
+        .rc-ra-armed.rc-ra-play .rc-ra-hit {
+          opacity: 1; transform: scale(1);
+          transition: opacity 0.4s ease-out 1.1s, transform 0.5s cubic-bezier(0.22,1,0.36,1) 1.1s;
+        }
+        .rc-ra-play .rc-ra-ping { animation: rcRaPing 2.2s ease-out 1.5s infinite; }
+        @keyframes rcRaPing { 0% { opacity: 0.7; transform: scale(0.8); } 100% { opacity: 0; transform: scale(2.6); } }
+        .rc-ra-cap { margin: 20px 0 0; font-size: 13px; line-height: 1.6; color: #7A9ABE; }
+        @media (max-width: 900px) {
+          .rc-ra-layout { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+          .rc-ra-grid { max-width: 320px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rc-ra-armed .rc-ra-dot, .rc-ra-armed .rc-ra-hit { opacity: 1; transform: none; }
+          .rc-ra-armed.rc-ra-play .rc-ra-dot, .rc-ra-armed.rc-ra-play .rc-ra-hit { transition: none; }
+          .rc-ra-play .rc-ra-ping { animation: none; }
+        }
+      `}</style>
 
-        <div className="svc-flex-wrap">
-          {/* Left excerpt */}
-          <div className="svc-flex-left">
-            <p style={{
-              fontSize: 'clamp(1.15rem, 1.4vw + 0.8rem, 1.6rem)',
-              fontWeight: 300,
-              lineHeight: 1.35,
-              color: '#C8D8EA',
-              margin: 0,
-            }}>
-              {service.excerpt}
-            </p>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <Eyebrow rgb={rgb}>{r.eyebrow}</Eyebrow>
+        <div className="rc-ra-layout">
+          <div>
+            <div
+              ref={ref}
+              className={`${armed ? 'rc-ra-armed' : ''}${play ? ' rc-ra-play' : ''}`}
+              role="img"
+              aria-label="One hundred dots representing 100 Indians, with fewer than one highlighted"
+            >
+              <div className="rc-ra-grid" aria-hidden="true">
+                {DOTS.map((d) => (
+                  <div key={d.i} className="rc-ra-cell" style={{ '--w': d.wave } as React.CSSProperties}>
+                    <span className="rc-ra-dot" />
+                    {d.i === DOT_HIT && (
+                      <>
+                        <span className="rc-ra-ping" />
+                        <span className="rc-ra-hit" />
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <p className="rc-ra-cap">{r.caption}</p>
           </div>
 
-          {/* Right indices – no numbers, just bullet style */}
-          <div className="svc-flex-right">
-            <div style={{ marginBottom: '16px' }}>
-              <span style={{
-                fontSize: '13px',
-                fontWeight: 500,
-                color: ac,
-              }}>
-                Impact indices
-              </span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {service.impactIndices.map((idx, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                  <div style={{
-                    width: '6px',
-                    height: '6px',
-                    borderRadius: '50%',
-                    background: ac,
-                    marginTop: '8px',
-                    flexShrink: 0,
-                  }} />
-                  <p style={{ fontSize: '14px', lineHeight: 1.5, color: '#7A9ABE', margin: 0 }}>{idx}</p>
-                </div>
-              ))}
-            </div>
+          <div>
+            <H2 a={r.heading} b={r.headingAccent} mb="20px" />
+            <p style={{ fontSize: '17px', lineHeight: 1.6, color: '#8BAAC8', margin: '0 0 18px', maxWidth: '460px' }}>{r.body}</p>
+            <p style={{ fontSize: '18px', lineHeight: 1.5, fontWeight: 500, color: '#93C5FD', margin: 0 }}>{r.close}</p>
           </div>
         </div>
       </div>
@@ -300,162 +431,106 @@ const ExcerptSection: FC<{ service: CareerCounselingData }> = ({ service }) => {
 };
 
 // ════════════════════════════════════════════════════════════════
-// CORE SERVICES – RESPONSIVE GRID COLLAPSE ON MOBILE/TABLET
+// SECTION 3 — "WITHOUT A PLAN, YOUR RESULTS LOOK LIKE THIS"
+//   a a b c
+//   a a d d
 // ════════════════════════════════════════════════════════════════
 
-const CoreServicesSection: FC<{ service: CareerCounselingData }> = ({ service }) => {
+const ProblemBentoSection: FC<{ service: CareerCounselingData }> = ({ service }) => {
+  const p = service.problem;
   const rgb = service.accentColorRgb;
-  const ac = service.accentColor;
-  const services = service.coreServices;
-
-  const cellBase: React.CSSProperties = {
-    background: '#0F2647',
-    borderRadius: '8px',
-    padding: '28px',
-    transition: 'background 0.2s, transform 0.2s',
-    cursor: 'default',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
-  };
-
-  const cellMuted: React.CSSProperties = {
-    ...cellBase,
-    background: '#0C2040',
-  };
-
-  const handleEnter = (e: React.MouseEvent<HTMLDivElement>) => {
-    e.currentTarget.style.background = '#143256';
-    e.currentTarget.style.transform = 'translateY(-2px)';
-  };
-  const handleLeave = (e: React.MouseEvent<HTMLDivElement>) => {
-    e.currentTarget.style.background = (e.currentTarget as HTMLDivElement).dataset.originalBg || '#0F2647';
-    e.currentTarget.style.transform = 'translateY(0)';
-  };
-
-  const SvcText = ({ children }: { children: string }) => (
-    <p style={{ fontSize: '14px', lineHeight: 1.5, color: '#C8DAEA', fontWeight: 400, margin: 0 }}>
-      {children}
-    </p>
-  );
+  if (!p) return null;
+  const areas = ['a', 'b', 'c', 'd'];
 
   return (
     <section className="svc-py-72" style={{ backgroundColor: '#0A1E3D' }}>
+      <style>{`
+        .rc-pr-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-areas: "a a b c" "a a d d";
+          gap: 20px;
+        }
+        .rc-pr-card {
+          position: relative;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          background: #0F2647;
+          border: 1.5px solid rgba(255,255,255,0.12);
+          border-radius: 10px;
+          padding: 26px;
+          transition: border-color 0.25s, transform 0.25s;
+        }
+        .rc-pr-card:hover { border-color: rgba(147,197,253,0.4); transform: translateY(-2px); }
+        .rc-pr-lead { justify-content: flex-end; min-height: 380px; padding: 32px; }
+        .rc-pr-lead::before {
+          content: '“';
+          position: absolute;
+          top: -34px; left: 22px;
+          font-size: 14rem;
+          line-height: 1;
+          font-weight: 300;
+          color: rgba(147,197,253,0.1);
+          pointer-events: none;
+        }
+        .rc-pr-red {
+          flex-direction: row;
+          align-items: center;
+          gap: 28px;
+          background: rgba(239,68,68,0.07);
+          border-color: rgba(239,68,68,0.35);
+        }
+        .rc-pr-chip { position: relative; font-size: 12px; font-weight: 500; color: #7A9ABE; }
+        .rc-pr-red .rc-pr-chip { color: #FCA5A5; }
+        .rc-pr-title { position: relative; margin: 0; font-size: 17px; font-weight: 500; line-height: 1.35; color: #E8EEF5; }
+        .rc-pr-lead .rc-pr-title { font-size: clamp(1.4rem, 2.2vw, 2rem); font-weight: 400; }
+        .rc-pr-body { position: relative; margin: 0; font-size: 13.5px; line-height: 1.65; color: #8BAAC8; }
+        .rc-pr-lead .rc-pr-body { font-size: 14.5px; max-width: 460px; }
+        @media (max-width: 1024px) {
+          .rc-pr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "a a" "b c" "d d"; }
+          .rc-pr-lead { min-height: 300px; }
+        }
+        @media (max-width: 640px) {
+          .rc-pr-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "a" "b" "c" "d"; }
+          .rc-pr-card { padding: 22px; }
+          .rc-pr-lead { min-height: 0; padding: 24px; }
+          .rc-pr-red { flex-direction: column; align-items: flex-start; gap: 12px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rc-pr-card { transition: none; }
+          .rc-pr-card:hover { transform: none; }
+        }
+      `}</style>
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div style={{ marginBottom: '48px' }}>
-          <span style={{
-            fontSize: '13px',
-            fontWeight: 500,
-            color: `rgba(${rgb},0.6)`,
-          }}>
-            Core services — always included
-          </span>
-        </div>
-
-        <div
-          className="svc-core-grid lg:gap-6"
-        >
-          {/* Hero cell */}
-          <div style={{ display: 'grid', gridTemplateRows: 'auto auto', gap: '20px' }} className="lg:gap-6">
-            <div
-              style={{
-                ...cellBase,
-                gridRow: 'span 2',
-                justifyContent: 'space-between',
-                gap: 0,
-                background: '#0F2647',
-              }}
-              data-original-bg="#0F2647"
-              onMouseEnter={handleEnter}
-              onMouseLeave={handleLeave}
+        <Eyebrow rgb={rgb}>{p.eyebrow}</Eyebrow>
+        <H2 a={p.heading} b={p.headingAccent} />
+        <div className="rc-pr-grid">
+          {p.cards.map((c, i) => (
+            <article
+              key={c.id}
+              className={`rc-pr-card${i === 0 ? ' rc-pr-lead' : ''}${i === 3 ? ' rc-pr-red' : ''}`}
+              style={{ gridArea: areas[i] }}
             >
-              <div>
-                <div style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  borderRadius: '6px',
-                  padding: '4px 10px',
-                  background: `rgba(${rgb},0.1)`,
-                  fontSize: '11px',
-                  fontWeight: 500,
-                  color: ac,
-                  marginBottom: '20px',
-                }}>
-                  <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: ac }} />
-                  Mandatory
-                </div>
-
-                <h2 style={{
-                  fontSize: 'clamp(1.6rem, 2.4vw, 2.2rem)',
-                  fontWeight: 400,
-                  lineHeight: 1.2,
-                  color: '#E8EEF5',
-                  marginBottom: '16px',
-                }}>
-                  What we do<br />
-                  <span style={{ color: ac, fontWeight: 300 }}>in every engagement.</span>
-                </h2>
-
-                <p style={{
-                  fontSize: '13px',
-                  lineHeight: 1.7,
-                  color: '#5A7EA0',
-                }}>
-                  Every client receives these services in full, in the defined sequence — without exception.
-                </p>
-              </div>
-
-              <div style={{
-                display: 'flex',
-                alignItems: 'baseline',
-                gap: '10px',
-                paddingTop: '28px',
-                marginTop: '28px',
-              }}>
-                <span style={{ fontSize: '40px', fontWeight: 300, color: ac, lineHeight: 1 }}>
-                  {services.length}
-                </span>
-                <span style={{ fontSize: '16px', color: `rgba(${rgb},0.6)`, lineHeight: 1.5 }}>
-                  Engagement Outcomes
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right 2x2 grid */}
-          <div
-            className="svc-core-right-grid lg:gap-6"
-          >
-            {[0, 1, 2, 3].map((idx) => (
-              <div
-                key={idx}
-                style={idx % 2 === 1 ? { ...cellMuted } : { ...cellBase }}
-                data-original-bg={idx % 2 === 1 ? '#0C2040' : '#0F2647'}
-                onMouseEnter={handleEnter}
-                onMouseLeave={handleLeave}
-              >
-                <SvcText>{services[idx]}</SvcText>
-              </div>
-            ))}
-          </div>
-
-          {/* Bottom row 3 items */}
-          <div
-            className="svc-core-bottom-grid lg:gap-6"
-          >
-            {[4, 5, 6].map((idx, i) => (
-              <div
-                key={idx}
-                style={i % 2 === 1 ? { ...cellMuted } : { ...cellBase }}
-                data-original-bg={i % 2 === 1 ? '#0C2040' : '#0F2647'}
-                onMouseEnter={handleEnter}
-                onMouseLeave={handleLeave}
-              >
-                <SvcText>{services[idx]}</SvcText>
-              </div>
-            ))}
-          </div>
+              {i === 3 ? (
+                <>
+                  <div style={{ flex: '1 1 0', minWidth: 0 }}>
+                    <span className="rc-pr-chip">{c.chip}</span>
+                    <h3 className="rc-pr-title" style={{ marginTop: '8px' }}>{c.title}</h3>
+                  </div>
+                  <p className="rc-pr-body" style={{ flex: '1 1 0', minWidth: 0 }}>{c.body}</p>
+                </>
+              ) : (
+                <>
+                  {c.chip && <span className="rc-pr-chip">{c.chip}</span>}
+                  <h3 className="rc-pr-title">{c.title}</h3>
+                  <p className="rc-pr-body">{c.body}</p>
+                </>
+              )}
+            </article>
+          ))}
         </div>
       </div>
     </section>
@@ -463,116 +538,229 @@ const CoreServicesSection: FC<{ service: CareerCounselingData }> = ({ service })
 };
 
 // ════════════════════════════════════════════════════════════════
-// DELIVERABLES – 80/20 PROPORTION, RESPONSIVE STACK ON MOBILE
+// SECTION 4 — "YOUR PERSONAL CAREER BLUEPRINT IN 7 DAYS"
+//   a a b c
+//   a a d d
+//   e e e e
 // ════════════════════════════════════════════════════════════════
 
-const DeliverablesSection: FC<{ service: CareerCounselingData }> = ({ service }) => {
+const BlueprintBentoSection: FC<{ service: CareerCounselingData }> = ({ service }) => {
+  const b = service.blueprint;
   const rgb = service.accentColorRgb;
-  const ac = service.accentColor;
+  if (!b) return null;
+  const areas = ['a', 'b', 'c', 'd', 'e'];
 
   return (
-    <section
-      className="svc-py-72"
-      style={{
-        backgroundColor: '#061528',
-      }}
-    >
+    <section className="svc-py-72" style={{ backgroundColor: '#061528' }}>
+      <style>{`
+        .rc-bp-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-areas: "a a b c" "a a d d" "e e e e";
+          gap: 20px;
+        }
+        .rc-bp-card {
+          position: relative;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          background: #0F2647;
+          border: 1.5px solid rgba(255,255,255,0.1);
+          border-radius: 10px;
+          padding: 26px;
+          transition: border-color 0.25s, transform 0.25s;
+        }
+        .rc-bp-card:hover { border-color: rgba(147,197,253,0.4); transform: translateY(-2px); }
+        .rc-bp-lead {
+          justify-content: flex-end;
+          padding: 32px;
+          background: linear-gradient(145deg, rgba(96,165,250,0.16) 0%, rgba(96,165,250,0.03) 100%);
+          border-color: rgba(147,197,253,0.4);
+        }
+        .rc-bp-lead::before {
+          content: '';
+          position: absolute;
+          top: -90px; right: -90px;
+          width: 300px; height: 300px;
+          border-radius: 50%;
+          border: 1.5px dashed rgba(147,197,253,0.3);
+          box-shadow: inset 0 0 0 38px rgba(147,197,253,0.04), inset 0 0 0 39px rgba(147,197,253,0.18);
+          pointer-events: none;
+        }
+        .rc-bp-wide { background: linear-gradient(145deg, rgba(96,165,250,0.10) 0%, rgba(96,165,250,0.02) 100%); border-color: rgba(147,197,253,0.3); }
+        .rc-bp-full { flex-direction: row; align-items: center; gap: 32px; padding: 30px 32px; }
+        .rc-bp-chip { position: relative; font-size: 12px; font-weight: 500; color: #7A9ABE; }
+        .rc-bp-title { position: relative; margin: 0; font-size: 17px; font-weight: 500; line-height: 1.3; color: #E8EEF5; }
+        .rc-bp-lead .rc-bp-title { font-size: clamp(1.4rem, 2.1vw, 1.9rem); font-weight: 400; max-width: 460px; }
+        .rc-bp-full .rc-bp-title { font-size: clamp(1.5rem, 2.6vw, 2.2rem); font-weight: 300; }
+        .rc-bp-body { position: relative; margin: 0; font-size: 13.5px; line-height: 1.65; color: #8BAAC8; }
+        .rc-bp-lead .rc-bp-body { font-size: 14.5px; max-width: 460px; }
+        .rc-bp-full .rc-bp-body { font-size: 15px; }
+        @media (max-width: 1024px) {
+          .rc-bp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "a a" "b c" "d d" "e e"; }
+          .rc-bp-lead { min-height: 320px; }
+        }
+        @media (max-width: 640px) {
+          .rc-bp-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "a" "b" "c" "d" "e"; }
+          .rc-bp-card { padding: 22px; }
+          .rc-bp-lead { padding: 24px; min-height: 0; }
+          .rc-bp-full { flex-direction: column; align-items: flex-start; gap: 10px; padding: 22px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rc-bp-card { transition: none; }
+          .rc-bp-card:hover { transform: none; }
+        }
+      `}</style>
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div style={{ marginBottom: '40px' }}>
-          <span style={{
-            fontSize: '13px',
-            fontWeight: 500,
-            color: `rgba(${rgb},0.6)`,
-          }}>
-            Deliverables
-          </span>
-        </div>
+        <Eyebrow rgb={rgb}>{b.eyebrow}</Eyebrow>
+        <H2 a={b.heading} b={b.headingAccent} mb="12px" />
+        <p style={{ fontSize: '14px', lineHeight: 1.7, color: '#7A9ABE', maxWidth: '560px', margin: '0 0 36px' }}>{b.intro}</p>
 
-        <div className="svc-flex-wrap">
-          {/* Left – heading + count in single line */}
-          <div className="svc-flex-left">
-            <h2 style={{
-              fontSize: 'clamp(1.6rem, 2.6vw, 2.4rem)',
-              fontWeight: 300,
-              lineHeight: 1.2,
-              color: '#E2EBF5',
-              marginBottom: '24px',
-            }}>
-              Tangible outputs.<br />
-              <span style={{ color: ac }}>Not conversations.</span>
-            </h2>
-            <p style={{
-              fontSize: '14px',
-              lineHeight: 1.7,
-              color: '#4E6F8E',
-              maxWidth: '480px',
-              marginBottom: '32px',
-            }}>
-              Every engagement produces structured artefacts you own — documents, frameworks, and strategic assets that outlast the engagement.
-            </p>
-
-            {/* Single‑line count with label */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'baseline',
-              gap: '12px',
-              flexWrap: 'wrap',
-            }}>
-              <span style={{
-                fontSize: '3.5rem',
-                fontWeight: 300,
-                color: ac,
-                lineHeight: 1,
-              }}>
-                {service.deliverables.length}
-              </span>
-              <span style={{
-                fontSize: '16px',
-                fontWeight: 400,
-                color: `rgba(${rgb},0.7)`,
-                lineHeight: 1.4,
-              }}>
-                Non‑negotiable deliverables
-              </span>
-            </div>
-          </div>
-
-          {/* Right – deliverable list */}
-          <div className="svc-flex-right-wide">
-            <div style={{ marginBottom: '16px' }}>
-              <span style={{
-                fontSize: '13px',
-                fontWeight: 500,
-                color: ac,
-              }}>
-                What you receive
-              </span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {service.deliverables.map((d, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                  <div style={{
-                    width: '20px',
-                    height: '20px',
-                    borderRadius: '3px',
-                    background: `rgba(${rgb},0.12)`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                    marginTop: '2px',
-                  }}>
-                    <img src="/assets/about/Tick.svg" alt="" />
+        <div className="rc-bp-grid">
+          {b.cards.map((c, i) => (
+            <article
+              key={c.title}
+              className={`rc-bp-card${i === 0 ? ' rc-bp-lead' : ''}${i === 3 ? ' rc-bp-wide' : ''}${i === 4 ? ' rc-bp-full' : ''}`}
+              style={{ gridArea: areas[i] }}
+            >
+              {i === 4 ? (
+                <>
+                  <div style={{ flex: '1 1 0', minWidth: 0 }}>
+                    <span className="rc-bp-chip">{c.chip}</span>
+                    <h3 className="rc-bp-title" style={{ marginTop: '8px' }}>{c.title}</h3>
                   </div>
-                  <p style={{
-                    fontSize: '14px',
-                    lineHeight: 1.5,
-                    color: '#8BAAC8',
-                    margin: 0,
-                  }}>
-                    {d}
-                  </p>
-                </div>
+                  <p className="rc-bp-body" style={{ flex: '1.4 1 0', minWidth: 0 }}>{c.body}</p>
+                </>
+              ) : (
+                <>
+                  <span className="rc-bp-chip">{c.chip}</span>
+                  <h3 className="rc-bp-title">{c.title}</h3>
+                  <p className="rc-bp-body">{c.body}</p>
+                  {i === 0 && c.points && (
+                    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px' }}>
+                      {c.points.map((pt) => (
+                        <div key={pt} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                          <TickBox size={18} />
+                          <span style={{ fontSize: '13.5px', lineHeight: 1.5, color: '#C8DAEA' }}>{pt}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+// ════════════════════════════════════════════════════════════════
+// SECTION 5 — "WHO IS THIS FOR?"
+//   a b c
+//   d d d
+// ════════════════════════════════════════════════════════════════
+
+const AudienceBentoSection: FC<{ service: CareerCounselingData }> = ({ service }) => {
+  const a = service.audience;
+  const rgb = service.accentColorRgb;
+  if (!a) return null;
+
+  return (
+    <section className="svc-py-72" style={{ backgroundColor: '#0A1E3D' }}>
+      <style>{`
+        .rc-au-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-template-areas: "a b c" "d d d";
+          gap: 20px;
+        }
+        .rc-au-card {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          min-height: 280px;
+          background: #0F2647;
+          border: 1.5px solid rgba(255,255,255,0.12);
+          border-radius: 10px;
+          padding: 28px;
+          transition: border-color 0.25s, transform 0.25s;
+        }
+        .rc-au-card:hover { border-color: rgba(147,197,253,0.4); transform: translateY(-2px); }
+        .rc-au-chip {
+          align-self: flex-start;
+          font-size: 12px;
+          font-weight: 500;
+          color: #93C5FD;
+          border: 1px solid rgba(147,197,253,0.35);
+          border-radius: 999px;
+          padding: 3px 12px;
+        }
+        .rc-au-title { margin: 6px 0 0; font-size: clamp(1.3rem, 1.9vw, 1.6rem); font-weight: 400; line-height: 1.25; color: #E8EEF5; }
+        .rc-au-body { margin: 0; font-size: 14px; line-height: 1.7; color: #8BAAC8; }
+        .rc-au-wide {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 32px;
+          padding: 30px 32px;
+          background: linear-gradient(145deg, rgba(96,165,250,0.12) 0%, rgba(96,165,250,0.03) 100%);
+          border: 1.5px solid rgba(147,197,253,0.35);
+          border-radius: 10px;
+        }
+        .rc-au-chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; flex-shrink: 0; max-width: 360px; }
+        .rc-au-pill {
+          font-size: 14px;
+          font-weight: 500;
+          color: #E2EBF5;
+          background: rgba(255,255,255,0.08);
+          border: 1.5px solid rgba(255,255,255,0.35);
+          border-radius: 999px;
+          padding: 8px 18px;
+        }
+        @media (max-width: 1024px) {
+          .rc-au-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "a b" "c c" "d d"; }
+          .rc-au-card { min-height: 0; }
+        }
+        @media (max-width: 760px) {
+          .rc-au-wide { flex-direction: column; align-items: flex-start; gap: 20px; padding: 22px; }
+          .rc-au-chips { justify-content: flex-start; max-width: none; }
+        }
+        @media (max-width: 640px) {
+          .rc-au-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "a" "b" "c" "d"; }
+          .rc-au-card { padding: 22px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rc-au-card { transition: none; }
+          .rc-au-card:hover { transform: none; }
+        }
+      `}</style>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <Eyebrow rgb={rgb}>{a.eyebrow}</Eyebrow>
+        <H2 a={a.heading} b={a.headingAccent} />
+        <div className="rc-au-grid">
+          {a.cards.map((c, i) => (
+            <article key={c.id} className="rc-au-card" style={{ gridArea: ['a', 'b', 'c'][i] }}>
+              {c.chip && <span className="rc-au-chip">{c.chip}</span>}
+              <h3 className="rc-au-title">{c.title}</h3>
+              <p className="rc-au-body">{c.body}</p>
+            </article>
+          ))}
+
+          <div className="rc-au-wide" style={{ gridArea: 'd' }}>
+            <div style={{ minWidth: 0 }}>
+              <p style={{ margin: '0 0 8px', fontSize: 'clamp(1.2rem, 2vw, 1.7rem)', fontWeight: 300, lineHeight: 1.3, color: '#F1F5F9' }}>
+                {a.wide.title}
+              </p>
+              <p style={{ margin: 0, fontSize: '14px', lineHeight: 1.7, color: '#8BAAC8', maxWidth: '520px' }}>{a.wide.body}</p>
+            </div>
+            <div className="rc-au-chips">
+              {a.wide.chips.map((c) => (
+                <span key={c} className="rc-au-pill">{c}</span>
               ))}
             </div>
           </div>
@@ -583,263 +771,202 @@ const DeliverablesSection: FC<{ service: CareerCounselingData }> = ({ service })
 };
 
 // ════════════════════════════════════════════════════════════════
-// FLEXIBLE SERVICES – already responsive via Tailwind grid classes
+// SECTION 6 — "DELIVERED IN SIX STEPS"  (bento: 4 × 3, six boxes)
+//   s1 s1 s2 s3
+//   s1 s1 s4 s3
+//   s5 s5 s6 s6
 // ════════════════════════════════════════════════════════════════
 
-const FlexibleServicesSection: FC<{ service: CareerCounselingData }> = ({ service }) => {
+const StepsBentoSection: FC<{ service: CareerCounselingData }> = ({ service }) => {
+  const steps = service.steps;
   const rgb = service.accentColorRgb;
-  if (!service.flexibleServices) return null;
+  if (!steps) return null;
+  const roadmap = service.customerServiceRoadmap.slice(0, 6);
 
   return (
-    <section
-      className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16"
-      style={{ backgroundColor: '#0A1E3D' }}
-    >
-      <div className="max-w-7xl mx-auto">
-        <p className="text-sm mb-3 text-blue-300/70">
-          Flexible services — choose up to {service.maxFlexibleSelections}
-        </p>
-        <h2
-          className="leading-tight mb-2 text-white"
-          style={{ fontSize: 'clamp(1.6rem, 3vw, 2.4rem)' }}
-        >
-          Customise your<br />
-          <span style={{ color: service.accentColor }}>engagement.</span>
-        </h2>
-        <p className="text-sm mb-10 max-w-lg text-gray-400">
-          Select up to {service.maxFlexibleSelections} of the following services when you complete your intake form.
-        </p>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {service.flexibleServices.map((fs, i) => (
-            <div
-              key={fs.id}
-              className="group cursor-default rounded-md overflow-hidden transition-all duration-300 hover:-translate-y-0.5"
-              style={{
-                backgroundColor: '#0F2744',
-                animation: `cardIn 0.4s cubic-bezier(0.22,1,0.36,1) ${i * 50}ms both`,
-              }}
-            >
-              <div className="px-5 py-5">
-                <div
-                  className="w-8 h-8 rounded-md flex items-center justify-center mb-4"
-                  style={{ backgroundColor: `rgba(${rgb},0.10)` }}
-                >
-                  <svg className="w-4 h-4" fill="none" stroke={service.accentColor} viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                  </svg>
-                </div>
-                <p className="text-sm font-medium mb-1 text-blue-300">{fs.label}</p>
-                <p className="text-xs text-gray-400 leading-relaxed">{fs.description}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-};
-
-// ════════════════════════════════════════════════════════════════
-// ROADMAP – HORIZONTAL SCROLLABLE, ALREADY MOBILE‑FRIENDLY
-// ════════════════════════════════════════════════════════════════
-
-const RoadmapSection: FC<{ service: CareerCounselingData }> = ({ service }) => {
-  const rgb = service.accentColorRgb;
-  const ac = service.accentColor;
-
-  return (
-    <section
-      className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16"
-      style={{ backgroundColor: '#0A1E3D' }}
-    >
-      <div className="max-w-7xl mx-auto">
-        <p className="text-sm mb-3 text-blue-300/70">
-          How we work together
-        </p>
-        <h2
-          className="leading-tight mb-10 text-white"
-          style={{ fontSize: 'clamp(1.6rem, 3vw, 2.4rem)' }}
-        >
-          Customer service<br />
-          <span style={{ color: ac }}>roadmap.</span>
-        </h2>
-
-        {/* Horizontal scroll container – no scrollbar visible */}
-        <div
-          style={{
-            display: 'flex',
-            gap: '24px',
-            overflowX: 'auto',
-            paddingBottom: '8px',
-            scrollbarWidth: 'none',
-            msOverflowStyle: 'none',
-          }}
-          className="roadmap-scroll"
-        >
-          {service.customerServiceRoadmap.map((step, i) => (
-            <div
-              key={step.step}
-              style={{
-                flex: '0 0 280px',
-                background: '#0F2647',
-                borderRadius: '6px',
-                padding: '24px',
-                transition: 'transform 0.2s',
-              }}
-              onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-4px)'}
-              onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
-            >
-              {/* Progress indicator – using a colored bar instead of numbers */}
-              <div style={{
-                width: '40px',
-                height: '4px',
-                background: ac,
-                borderRadius: '2px',
-                marginBottom: '20px',
-                opacity: 0.7 + (i * 0.1),
-              }} />
-              <p style={{
-                fontSize: '16px',
-                fontWeight: 500,
-                color: '#C8DAEA',
-                marginBottom: '12px',
-              }}>
-                {step.title}
-              </p>
-              <p style={{
-                fontSize: '13px',
-                lineHeight: 1.6,
-                color: '#7A9ABE',
-              }}>
-                {step.description}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
+    <section className="svc-py-72" style={{ backgroundColor: '#061528' }}>
       <style>{`
-        .roadmap-scroll::-webkit-scrollbar {
-          display: none;
+        .rc-st-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-areas: "s1 s1 s2 s3" "s1 s1 s4 s3" "s5 s5 s6 s6";
+          gap: 20px;
+        }
+        .rc-st-card {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          background: #0F2647;
+          border: 1.5px solid rgba(255,255,255,0.1);
+          border-radius: 10px;
+          padding: 26px;
+          transition: border-color 0.25s, transform 0.25s;
+        }
+        .rc-st-card:hover { border-color: rgba(147,197,253,0.4); transform: translateY(-2px); }
+        .rc-st-lead {
+          justify-content: space-between;
+          padding: 32px;
+          background: linear-gradient(145deg, rgba(96,165,250,0.16) 0%, rgba(96,165,250,0.03) 100%);
+          border-color: rgba(147,197,253,0.4);
+        }
+        .rc-st-num { font-size: 2.2rem; font-weight: 300; line-height: 1; color: rgba(147,197,253,0.55); margin: 0 0 6px; }
+        .rc-st-lead .rc-st-num { font-size: clamp(3.4rem, 6vw, 5rem); }
+        .rc-st-title { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.3; color: #E8EEF5; }
+        .rc-st-lead .rc-st-title { font-size: clamp(1.4rem, 2.1vw, 1.9rem); font-weight: 400; }
+        .rc-st-body { margin: 0; font-size: 13.5px; line-height: 1.65; color: #8BAAC8; }
+        .rc-st-lead .rc-st-body { font-size: 14.5px; }
+        .rc-st-points { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+        .rc-st-pt { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; line-height: 1.5; color: #C8DAEA; }
+        .rc-st-dot { width: 5px; height: 5px; min-width: 5px; border-radius: 50%; background: #93C5FD; margin-top: 7px; }
+        .rc-st-badge {
+          align-self: flex-start;
+          margin-top: auto;
+          font-size: 12px;
+          font-weight: 600;
+          color: #0A1E3D;
+          background: #93C5FD;
+          border-radius: 999px;
+          padding: 4px 12px;
+        }
+        @media (max-width: 1024px) {
+          .rc-st-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "s1 s1" "s2 s3" "s4 s4" "s5 s5" "s6 s6"; }
         }
         @media (max-width: 640px) {
-          .roadmap-scroll > div {
-            flex-basis: 240px !important;
-          }
+          .rc-st-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "s1" "s2" "s3" "s4" "s5" "s6"; }
+          .rc-st-card { padding: 22px; }
+          .rc-st-lead { padding: 24px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rc-st-card { transition: none; }
+          .rc-st-card:hover { transform: none; }
         }
       `}</style>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <Eyebrow rgb={rgb}>{steps.eyebrow}</Eyebrow>
+        <H2 a={steps.heading} b={steps.headingAccent} />
+        <div className="rc-st-grid">
+          {roadmap.map((s, i) => {
+            const extra = steps.extras?.[i];
+            return (
+              <article key={s.step} className={`rc-st-card${i === 0 ? ' rc-st-lead' : ''}`} style={{ gridArea: `s${i + 1}` }}>
+                <div>
+                  <p className="rc-st-num">{String(s.step).padStart(2, '0')}</p>
+                  <h3 className="rc-st-title">{s.title}</h3>
+                </div>
+                <p className="rc-st-body">{s.description}</p>
+                {extra?.points && extra.points.length > 0 && (
+                  <div className="rc-st-points">
+                    {extra.points.map((pt) => (
+                      <div key={pt} className="rc-st-pt">
+                        <span className="rc-st-dot" aria-hidden="true" />
+                        <span>{pt}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {extra?.badge && <span className="rc-st-badge">{extra.badge}</span>}
+              </article>
+            );
+          })}
+        </div>
+      </div>
     </section>
   );
 };
 
 // ════════════════════════════════════════════════════════════════
-// TRUST STRIP – RESPONSIVE GRID COLLAPSE ON MOBILE/TABLET
+// SECTION 7 — "THE WORLD IS EVOLVING" call to action
 // ════════════════════════════════════════════════════════════════
 
-const FIRM_PILLARS = [
-  {
-    icon: (
-      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-      </svg>
-    ),
-    label: 'Structured methodology',
-    detail: 'Proven frameworks, applied with rigour',
-  },
-  {
-    icon: (
-      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
-      </svg>
-    ),
-    label: 'Focused execution',
-    detail: 'Defined scope, no scope creep, clear timelines',
-  },
-  {
-    icon: (
-      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-      </svg>
-    ),
-    label: 'Outcome orientation',
-    detail: 'Measured by decisions enabled, not hours billed',
-  },
-  {
-    icon: (
-      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-      </svg>
-    ),
-    label: 'Senior‑only teams',
-    detail: 'No junior analysts on client‑facing work',
-  },
-];
+const BandCTA: FC<{ service: CareerCounselingData; onBuy: () => void }> = ({ service, onBuy }) => {
+  const band = service.band;
+  if (!band) return null;
+  return (
+    <section className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16" style={{ backgroundColor: '#0A1E3D' }}>
+      <style>{`
+        .rc-band {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 28px;
+          border-radius: 10px;
+          padding: 34px 36px;
+          background: linear-gradient(145deg, rgba(96,165,250,0.14) 0%, rgba(96,165,250,0.03) 100%);
+          border: 1.5px solid rgba(147,197,253,0.3);
+        }
+        @media (max-width: 760px) {
+          .rc-band { flex-direction: column; align-items: stretch; padding: 24px; gap: 20px; }
+        }
+      `}</style>
+      <div className="max-w-7xl mx-auto">
+        <div className="rc-band">
+          <div style={{ maxWidth: '640px' }}>
+            <p style={{ fontSize: 'clamp(1.4rem, 2.4vw, 2rem)', fontWeight: 300, color: '#F1F5F9', margin: '0 0 10px', lineHeight: 1.25 }}>
+              {band.heading}
+            </p>
+            <p style={{ fontSize: '14px', color: '#8BAAC8', margin: 0, lineHeight: 1.7 }}>{band.body}</p>
+          </div>
+          <button
+            onClick={onBuy}
+            className="bg-white text-[#002855] hover:shadow-md transition-shadow"
+            style={{ padding: '14px 32px', borderRadius: '6px', fontSize: '0.95rem', fontWeight: 700, border: 'none', cursor: 'pointer', flexShrink: 0 }}
+          >
+            {band.button}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+};
 
-const TrustStrip: FC<{ service: CareerCounselingData }> = ({ service }) => {
+// ════════════════════════════════════════════════════════════════
+// SECTION 8 — FAQ (native <details>: accessible, no JS needed)
+// ════════════════════════════════════════════════════════════════
+
+const FaqSection: FC<{ service: CareerCounselingData }> = ({ service }) => {
+  const items = service.faq;
   const rgb = service.accentColorRgb;
-  const ac = service.accentColor;
+  if (!items || items.length === 0) return null;
 
   return (
-    <section
-      className="svc-py-64"
-      style={{
-        backgroundColor: '#071829',
-      }}
-    >
+    <section className="svc-py-72" style={{ backgroundColor: '#061528' }}>
+      <style>{`
+        .rc-faq { max-width: 820px; display: flex; flex-direction: column; gap: 12px; }
+        .rc-faq details { background: #0F2647; border: 1.5px solid rgba(255,255,255,0.12); border-radius: 10px; transition: border-color 0.2s; }
+        .rc-faq details[open] { border-color: rgba(147,197,253,0.45); }
+        .rc-faq summary {
+          list-style: none; cursor: pointer;
+          display: flex; align-items: center; justify-content: space-between; gap: 16px;
+          padding: 18px 20px; font-size: 15px; font-weight: 500; line-height: 1.4; color: #E2EBF5;
+        }
+        .rc-faq summary::-webkit-details-marker { display: none; }
+        .rc-faq summary:focus-visible { outline: 2px solid #93C5FD; outline-offset: 2px; border-radius: 10px; }
+        .rc-faq-icon { flex-shrink: 0; color: #93C5FD; transition: transform 0.25s; }
+        .rc-faq details[open] .rc-faq-icon { transform: rotate(45deg); }
+        .rc-faq-a { padding: 0 20px 20px; font-size: 14px; line-height: 1.7; color: #8BAAC8; }
+        .rc-faq-a p { margin: 0 0 12px; }
+        .rc-faq-a p:last-child { margin-bottom: 0; }
+        @media (prefers-reduced-motion: reduce) { .rc-faq-icon { transition: none; } }
+      `}</style>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div style={{ marginBottom: '40px' }}>
-          <span style={{
-            fontSize: '13px',
-            fontWeight: 500,
-            color: `rgba(${rgb},0.6)`,
-          }}>
-            Why Sarsen Strategy Partners
-          </span>
-        </div>
-
-        {/* No lines – each pillar stands independently with subtle rounded corners */}
-        <div className="svc-trust-grid">
-          {FIRM_PILLARS.map((p, i) => (
-            <div
-              key={i}
-              style={{
-                background: '#0F2647',
-                borderRadius: '8px',
-                padding: '28px 24px',
-                transition: 'background 0.2s, transform 0.2s',
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.background = '#143256';
-                e.currentTarget.style.transform = 'translateY(-2px)';
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.background = '#0F2647';
-                e.currentTarget.style.transform = 'translateY(0)';
-              }}
-            >
-              <div style={{
-                color: ac,
-                marginBottom: '14px',
-                opacity: 0.8,
-              }}>
-                {p.icon}
+        <Eyebrow rgb={rgb}>Questions</Eyebrow>
+        <H2 a="Asked before" b="every enrolment." />
+        <div className="rc-faq">
+          {items.map((f, i) => (
+            <details key={f.q} open={i === 0}>
+              <summary>
+                <span>{f.q}</span>
+                <svg className="rc-faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </summary>
+              <div className="rc-faq-a">
+                {f.a.split('\n\n').map((para) => (
+                  <p key={para}>{para}</p>
+                ))}
               </div>
-              <p style={{
-                fontSize: '13px',
-                fontWeight: 600,
-                color: '#C8D8EA',
-                marginBottom: '6px',
-              }}>
-                {p.label}
-              </p>
-              <p style={{
-                fontSize: '12px',
-                lineHeight: 1.6,
-                color: '#4E6F8E',
-              }}>
-                {p.detail}
-              </p>
-            </div>
+            </details>
           ))}
         </div>
       </div>
@@ -848,212 +975,99 @@ const TrustStrip: FC<{ service: CareerCounselingData }> = ({ service }) => {
 };
 
 // ════════════════════════════════════════════════════════════════
-// TARGET BANNER – already responsive via Tailwind grid classes
-// ════════════════════════════════════════════════════════════════
-
-const TargetBanner: FC<{ service: CareerCounselingData; onBuy: () => void }> = ({ service, onBuy }) => {
-  const rgb = service.accentColorRgb;
-
-  return (
-    <section
-      className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16"
-      style={{ backgroundColor: '#0A1E3D' }}
-    >
-      <div className="max-w-7xl mx-auto">
-        <div className="grid sm:grid-cols-3 gap-6">
-          <div
-            className="sm:col-span-2 rounded-md p-6 sm:p-8"
-            style={{ backgroundColor: '#132B47' }}
-          >
-            <p className="text-sm mb-3 text-blue-300/70">
-              Targeted for
-            </p>
-            <p className="text-lg text-white">
-              {service.targetedFor}
-            </p>
-
-            {service.googleSheetsNote && (
-              <div style={{
-                marginTop: '20px',
-                padding: '12px 16px',
-                borderRadius: '6px',
-                background: `rgba(${rgb},0.05)`,
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '10px',
-              }}>
-                <svg width="14" height="14" fill="none" stroke={service.accentColor} viewBox="0 0 24 24" style={{ flexShrink: 0, marginTop: '2px', opacity: 0.7 }}>
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <p style={{ fontSize: '12px', lineHeight: 1.6, color: '#5A7EA0', margin: 0 }}>
-                  {service.googleSheetsNote}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div
-            className="rounded-md p-6 sm:p-8 flex flex-col justify-between"
-            style={{
-              background: `linear-gradient(145deg, rgba(${rgb},0.12) 0%, rgba(${rgb},0.04) 100%)`,
-            }}
-          >
-            <div>
-              <p className="text-sm mb-2 text-blue-300/70">
-                Investment
-              </p>
-              <p className="text-3xl mb-1 text-white">
-                {service.priceDisplay}
-              </p>
-              <p className="text-xs mb-2 text-gray-400">
-                Taxes Included
-              </p>
-
-            </div>
-            <button
-              onClick={onBuy}
-              className="bg-white text-[#002855] hover:shadow-md transition-shadow w-full flex items-center justify-center gap-1.5"
-              style={{
-                padding: '12px',
-                borderRadius: '6px',
-                fontSize: '0.9rem',
-                fontWeight: 700,
-                border: 'none',
-                cursor: 'pointer',
-              }}
-            >
-              Get Started
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-};
-
-// ════════════════════════════════════════════════════════════════
-// FINAL CTA
+// SECTION 9 — FINAL CTA
 // ════════════════════════════════════════════════════════════════
 
 const FinalCTA: FC<{ service: CareerCounselingData; onBuy: () => void }> = ({ service, onBuy }) => {
+  const c = service.closing;
   const rgb = service.accentColorRgb;
-  const ac = service.accentColor;
+  if (!c) return null;
 
   return (
-    <section
-      className="svc-py-80"
-      style={{
-        backgroundColor: '#061528',
-      }}
-    >
+    <section className="svc-py-80" style={{ backgroundColor: '#0A1E3D' }}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr auto',
-          gap: '48px',
-          alignItems: 'center',
-        }}>
-          <div>
-            <div style={{ marginBottom: '20px' }}>
-              <span style={{
-                fontSize: '13px',
-                fontWeight: 500,
-                color: `rgba(${rgb},0.6)`,
-              }}>
-                Begin your engagement
-              </span>
-            </div>
-            <h2 style={{
-              fontSize: 'clamp(1.6rem, 3vw, 2.6rem)',
-              fontWeight: 300,
-              lineHeight: 1.2,
-              color: '#E2EBF5',
-              marginBottom: '16px',
-              maxWidth: '560px',
-            }}>
-              Clarity is a strategic asset.<br />
-              <span style={{ color: ac }}>Start building it today.</span>
-            </h2>
-            <p style={{
-              fontSize: '14px',
-              lineHeight: 1.7,
-              color: '#4E6F8E',
-              maxWidth: '480px',
-            }}>
-              Secure your engagement in under five minutes. Our team will reach out within 24 hours to schedule your first working session.
-            </p>
-
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '20px',
-              marginTop: '28px',
-            }}>
-              {[
-                'Secure payment via Razorpay',
-                '24-hour response guarantee',
-                'Structured engagement from day one',
-              ].map((t, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-                  <div style={{
-                    width: '14px',
-                    height: '14px',
-                    borderRadius: '3px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: `rgba(${rgb},0.15)`,
-                  }}>
-                    <img src="/assets/about/Tick.svg" alt="" />
-                  </div>
-                  <span style={{ fontSize: '12px', color: '#4E6F8E' }}>{t}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* <div style={{
-            flexShrink: 0,
-            padding: '36px',
-            borderRadius: '6px',
-            background: `rgba(${rgb},0.06)`,
-            textAlign: 'center',
-            minWidth: '240px',
-          }}>
-            <p style={{ fontSize: '11px', color: `rgba(${rgb},0.5)`, marginBottom: '8px' }}>
-              Total investment
-            </p>
-            <p style={{ fontSize: '2rem', fontWeight: 300, color: '#E2EBF5', marginBottom: '4px' }}>
-              {service.priceDisplay}
-            </p>
-
-            <button
-              onClick={onBuy}
-              style={{
-                width: '100%',
-                padding: '14px 24px',
-                borderRadius: '6px',
-                background: '#FFFFFF',
-                color: '#002855',
-                fontSize: '0.9rem',
-                fontWeight: 700,
-                border: 'none',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-              }}
-            >
-              Begin
-            </button>
-            <p style={{ fontSize: '11px', color: '#2E4A63', marginTop: '12px' }}>
-              Response within 24 hours
-            </p>
-          </div> */}
-        </div>
+        <Eyebrow rgb={rgb}>{c.eyebrow}</Eyebrow>
+        <h2 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.6rem)', fontWeight: 300, lineHeight: 1.2, color: '#E2EBF5', margin: '0 0 16px', maxWidth: '560px' }}>
+          {c.heading}<br />
+          <span style={{ color: '#93C5FD' }}>{c.headingAccent}</span>
+        </h2>
+        <p style={{ fontSize: '14px', lineHeight: 1.7, color: '#7A9ABE', maxWidth: '480px', margin: '0 0 28px' }}>{c.body}</p>
+        <button
+          onClick={onBuy}
+          className="bg-white text-[#002855] hover:shadow-md transition-shadow w-full sm:w-auto"
+          style={{ padding: '14px 32px', borderRadius: '6px', fontSize: '0.95rem', fontWeight: 700, border: 'none', cursor: 'pointer' }}
+        >
+          Get Started
+        </button>
+        <p style={{ fontSize: '12px', color: '#5A7EA0', margin: '14px 0 0' }}>
+          {service.priceDisplay} · {service.duration} · secure payment via Razorpay · reply within 24 hours
+        </p>
       </div>
     </section>
+  );
+};
+
+// ════════════════════════════════════════════════════════════════
+// STICKY CTA (phones & tablets only) — slides up after the hero,
+// away near the page end and while the purchase modal is open.
+// ════════════════════════════════════════════════════════════════
+
+const StickyCTA: FC<{ service: CareerCounselingData; onBuy: () => void; hidden?: boolean }> = ({ service, onBuy, hidden }) => {
+  const [show, setShow] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setShow(y > 640 && y < max - 720);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
+  const visible = show && !hidden;
+
+  return (
+    <div className={`rc-sticky${visible ? ' rc-sticky-on' : ''}`} aria-hidden={!visible}>
+      <style>{`
+        .rc-sticky { display: none; }
+        @media (max-width: 1023px) {
+          .rc-sticky {
+            display: flex; align-items: center; justify-content: space-between; gap: 14px;
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+            padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+            background: rgba(6,21,40,0.92);
+            -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+            border-top: 1px solid rgba(147,197,253,0.2);
+            transform: translateY(110%);
+            transition: transform 0.35s cubic-bezier(0.22,1,0.36,1);
+          }
+          .rc-sticky.rc-sticky-on { transform: translateY(0); }
+        }
+        @media (prefers-reduced-motion: reduce) { .rc-sticky { transition: none; } }
+      `}</style>
+      <div style={{ minWidth: 0 }}>
+        <p style={{ fontSize: '13px', fontWeight: 600, color: '#E2EBF5', margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {service.title}
+        </p>
+        <p style={{ fontSize: '11.5px', color: '#7A9ABE', margin: '2px 0 0' }}>
+          {service.priceDisplay} · {service.duration}
+        </p>
+      </div>
+      <button
+        onClick={onBuy}
+        tabIndex={visible ? 0 : -1}
+        className="bg-white text-[#002855]"
+        style={{ padding: '11px 22px', borderRadius: '6px', fontSize: '0.9rem', fontWeight: 700, border: 'none', cursor: 'pointer', flexShrink: 0 }}
+      >
+        Get Started
+      </button>
+    </div>
   );
 };
 
@@ -1238,17 +1252,19 @@ export default function CareerCounselingPage({ service }: CareerCounselingPagePr
         {service && (
           <>
             <PageHero service={service} onBuy={openModal} />
-            <ExcerptSection service={service} />
-            <CoreServicesSection service={service} />
-            <DeliverablesSection service={service} />
-            {service.flexibleServices && <FlexibleServicesSection service={service} />}
-            <RoadmapSection service={service} />
-            <TrustStrip service={service} />
-            <TargetBanner service={service} onBuy={openModal} />
+            <RaritySection service={service} />
+            <ProblemBentoSection service={service} />
+            <BlueprintBentoSection service={service} />
+            <AudienceBentoSection service={service} />
+            <StepsBentoSection service={service} />
+            <BandCTA service={service} onBuy={openModal} />
+            <FaqSection service={service} />
             <FinalCTA service={service} onBuy={openModal} />
           </>
         )}
       </main>
+
+      <StickyCTA service={service} onBuy={openModal} hidden={modalOpen} />
 
       <PurchaseModal service={service} isOpen={modalOpen} onClose={closeModal} />
     </>
