@@ -3,21 +3,20 @@
 /**
  * RaiseCapitalPage.tsx
  * ─────────────────────────────────────────────────────────────────
- * INDEPENDENT layout for the Raise Capital service.
+ * Raise Capital service page, in this order:
  *
- * Currently a copy of the standard service layout (same structure),
- * but it lives on its own: change anything here — sections, styles,
- * order, copy — without touching the other services.
+ *   1. Hero                      (puzzle visual on the right)
+ *   2. "This is probably your fundraise plan"   – bento
+ *   3. "A Business Needs Capital."              – animated bars + copy
+ *   4. The Sarsen strategy                      – the S-curve
+ *   5. "Book your seat now"                     – call to action
+ *   6. "Everything you need"                    – bento
+ *   7. "Delivered in steps"                     – bento
+ *   8. FAQ
+ *   9. Final call to action
  *
  * Content comes from ./raise-capital.data.ts
  * Payments  come from ./PurchaseModal (shared, unchanged flow).
- *
- * ADDED (Raise Capital only):
- *   • ListApproachSection   – "Your investor list is the worst fundraising strategy"
- *   • SCurveSection         – Day 0 (lower-left) → Day 21 (upper-right) S-curve
- *   • ProgramStructureSection – the 3 program phases from the brochure
- *   • LearningBentoSection  – founder fundraising mistakes + how Sarsen works
- * All existing sections are kept unchanged.
  * ─────────────────────────────────────────────────────────────────
  */
 
@@ -69,133 +68,180 @@ const TickBox: FC<{ size?: number; bg?: string; marginTop?: number }> = ({
   );
 };
 
-const CrossBox: FC<{ size?: number }> = ({ size = 18 }) => (
-  <span
-    aria-hidden="true"
-    style={{
-      width: `${size}px`,
-      height: `${size}px`,
-      minWidth: `${size}px`,
-      borderRadius: '3px',
-      background: 'rgba(248,113,113,0.12)',
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
-      marginTop: '1px',
-    }}
-  >
-    <svg width={Math.round(size / 2)} height={Math.round(size / 2)} viewBox="0 0 10 10" fill="none" stroke="#FCA5A5" strokeWidth={1.8} strokeLinecap="round">
-      <path d="M2 2l6 6M8 2l-6 6" />
-    </svg>
-  </span>
-);
 
 // ════════════════════════════════════════════════════════════════
-// PAGE HERO — CLOSED LOOP DIAGRAM VISUAL
+// PAGE HERO — FUNDRAISING PUZZLE VISUAL
+// Three interlocking jigsaw pieces that meet at ONE point:
+//   Positioning (your story) + Business model (your numbers)
+//   + Growth (your capital)  →  Fundraising.
+// Every piece has one knob and one socket. The gap between
+// neighbours is a constant, produced by masking an inset band
+// off each piece (so it stays transparent over the hero pattern).
+// Geometry is generated once from a few numbers – pure SVG + CSS.
 // ════════════════════════════════════════════════════════════════
 
-const ClosedLoopDiagram: FC = () => {
-  const [mounted, setMounted] = useState(false);
+const PZ_CX = 200;
+const PZ_CY = 168;
+const PZ_R = 148;      // distance from the meeting point to each outer corner
+const PZ_GAP = 8;      // constant gap between neighbouring pieces
+const PZ_KNOB_AT = PZ_R * 0.5;
 
-  useEffect(() => {
-    const t = setTimeout(() => setMounted(true), 50);
-    return () => clearTimeout(t);
-  }, []);
+type PzPoint = [number, number];
 
-  // Baseline for both flat runs (with a slight hand-drawn wobble baked into the curve).
-  const baseY = 150;
-  // Flat 1: x 20 → 130   (length ~110)
-  // Loop:   bigger circle, radius ~55, centered around (130, 95)
-  //         built from 4 quarter-circle cubic curves (right half first, then left half),
-  //         each with small offsets from the perfect geometry for a sketched feel
-  // Flat 2: x 130 → 350  (length ~220 — roughly double flat 1)
-  const pathD =
-    'M 20,150 ' +
-    'C 50,147 75,152 100,149 ' +
-    'C 115,148 122,151 130,150 ' +
-    'C 158,151 183,128 186,97 ' +
-    'C 184,66 162,42 131,41 ' +
-    'C 101,40 76,63 74,94 ' +
-    'C 73,123 98,149 129,151 ' +
-    'C 160,148 190,153 220,150 ' +
-    'C 260,147 300,152 350,150';
+// One knob, in edge-local units (x along the edge, y out of it). Neck ±11, bulb ±24.
+const PZ_KNOB_START: PzPoint = [-31, 0];
+const PZ_KNOB: PzPoint[][] = [
+  [[-17, 0], [-11, 3], [-11, 13]],
+  [[-12, 22], [-24, 25], [-24, 38]],
+  [[-24, 53], [24, 53], [24, 38]],
+  [[24, 25], [12, 22], [11, 13]],
+  [[11, 3], [17, 0], [31, 0]],
+];
 
-  return (
-    <div className="w-full max-w-md">
-      <style>{`
-        @keyframes drawLineClosedLoop {
-          from { stroke-dashoffset: 1; }
-          to   { stroke-dashoffset: 0; }
-        }
-        .draw-line-closed-loop {
-          stroke-dasharray: 1;
-          stroke-dashoffset: 1;
-          animation: drawLineClosedLoop 3s ease-in-out forwards;
-        }
+const pzRad = (deg: number) => (deg * Math.PI) / 180;
+const pzF = (p: PzPoint) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`;
 
-        @keyframes loopDotPop {
-          from { opacity: 0; transform: scale(0.3); }
-          to   { opacity: 1; transform: scale(1); }
-        }
-        @keyframes loopDotPulse {
-          0%, 100% { opacity: 0.75; }
-          50%      { opacity: 1; }
-        }
-
-        .loop-dot-0 { animation: loopDotPop 0.35s ease-out 0.3s both, loopDotPulse 2.2s ease-in-out 0.65s infinite; transform-origin: 70px 149px; }
-        .loop-dot-1 { animation: loopDotPop 0.35s ease-out 0.9s both, loopDotPulse 2.2s ease-in-out 1.25s infinite; transform-origin: 183px 100px; }
-        .loop-dot-2 { animation: loopDotPop 0.35s ease-out 1.2s both, loopDotPulse 2.2s ease-in-out 1.55s infinite; transform-origin: 131px 41px; }
-        .loop-dot-3 { animation: loopDotPop 0.35s ease-out 1.5s both, loopDotPulse 2.2s ease-in-out 1.85s infinite; transform-origin: 74px 94px; }
-        .loop-dot-4 { animation: loopDotPop 0.35s ease-out 2.4s both, loopDotPulse 2.2s ease-in-out 2.75s infinite; transform-origin: 240px 149px; }
-
-        .loop-label-0 { animation: loopDotPop 0.35s ease-out 0.35s both; }
-        .loop-label-1 { animation: loopDotPop 0.35s ease-out 0.95s both; }
-        .loop-label-2 { animation: loopDotPop 0.35s ease-out 1.25s both; }
-        .loop-label-3 { animation: loopDotPop 0.35s ease-out 1.55s both; }
-        .loop-label-4 { animation: loopDotPop 0.35s ease-out 2.45s both; }
-      `}</style>
-
-      {mounted && (
-        <svg viewBox="0 0 400 210" className="w-full h-auto">
-          <path
-            d={pathD}
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            pathLength={1}
-            className="draw-line-closed-loop"
-          />
-
-          {/* Dot 1 — on the entry flat, just before the loop begins */}
-          <circle cx="70" cy="149" r={4.5} fill="#60a5fa" className="loop-dot-0" style={{ filter: 'drop-shadow(0 0 5px rgba(96,165,250,0.8))' }} />
-          <text x="70" y="169" fill="#93C5FD" fontSize="13" textAnchor="middle" className="loop-label-0">Assess</text>
-
-          {/* Dot 2 — right half of the loop */}
-          <circle cx="183" cy="100" r={4.5} fill="#60a5fa" className="loop-dot-1" style={{ filter: 'drop-shadow(0 0 5px rgba(96,165,250,0.8))' }} />
-          <text x="200" y="104" fill="#93C5FD" fontSize="13" textAnchor="start" className="loop-label-1">Research</text>
-
-          {/* Dot 3 — top of the loop */}
-          <circle cx="131" cy="41" r={4.5} fill="#60a5fa" className="loop-dot-2" style={{ filter: 'drop-shadow(0 0 5px rgba(96,165,250,0.8))' }} />
-          <text x="131" y="25" fill="#93C5FD" fontSize="13" textAnchor="middle" className="loop-label-2">Engineer</text>
-
-          {/* Dot 4 — left half of the loop */}
-          <circle cx="74" cy="94" r={4.5} fill="#60a5fa" className="loop-dot-3" style={{ filter: 'drop-shadow(0 0 5px rgba(96,165,250,0.8))' }} />
-          <text x="57" y="98" fill="#93C5FD" fontSize="13" textAnchor="end" className="loop-label-3">Adapt</text>
-
-          {/* Dot 5 — midway along the final flat extension */}
-          <circle cx="240" cy="149" r={4.5} fill="#60a5fa" className="loop-dot-4" style={{ filter: 'drop-shadow(0 0 5px rgba(96,165,250,0.8))' }} />
-          <text x="240" y="169" fill="#93C5FD" fontSize="13" textAnchor="middle" className="loop-label-4">Implement</text>
-        </svg>
-      )}
-
-      <p className="text-white/70 text-base text-center mt-4">
-        Full Circle. Strategy Engineered for Results.</p>
-    </div>
-  );
+/** Point on the ray at angle `ang`, `s` along it and `b` to its clockwise side. */
+const pzPt = (ang: number, s: number, b: number): PzPoint => {
+  const ux = Math.cos(pzRad(ang));
+  const uy = Math.sin(pzRad(ang));
+  return [PZ_CX + ux * s - uy * b, PZ_CY + uy * s + ux * b];
 };
+const pzKnobPt = (ang: number, p: PzPoint): PzPoint => pzPt(ang, PZ_KNOB_AT + p[0], p[1]);
+const pzToward = (from: PzPoint, to: PzPoint, d: number): PzPoint => {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const l = Math.hypot(dx, dy) || 1;
+  return [from[0] + (dx / l) * d, from[1] + (dy / l) * d];
+};
+
+/**
+ * One piece = a rounded rhombus (a third of a hexagon) whose first edge has a
+ * SOCKET and whose last edge has a KNOB. Rotating a0 by 120° gives the next piece.
+ */
+const pzPiecePath = (a0: number): string => {
+  const a1 = a0 + 120;
+  const C: PzPoint = [PZ_CX, PZ_CY];
+  const v1 = pzPt(a0, PZ_R, 0);
+  const v2 = pzPt(a0 + 60, PZ_R, 0);
+  const v3 = pzPt(a1, PZ_R, 0);
+  const d60 = 26; // corner cut on the 60° corners
+  const d120 = 9; // corner cut on the 120° corner (same visual radius)
+  const dC = 4;   // tiny rounding at the shared meeting point
+  const start = pzPt(a0, dC, 0);
+  const o: string[] = [`M ${pzF(start)}`, `L ${pzF(pzKnobPt(a0, PZ_KNOB_START))}`];
+
+  for (const [c1, c2, e] of PZ_KNOB) {
+    o.push(`C ${pzF(pzKnobPt(a0, c1))} ${pzF(pzKnobPt(a0, c2))} ${pzF(pzKnobPt(a0, e))}`);
+  }
+  o.push(`L ${pzF(pzPt(a0, PZ_R - d60, 0))}`);
+  o.push(`Q ${pzF(v1)} ${pzF(pzToward(v1, v2, d60))}`);
+  o.push(`L ${pzF(pzToward(v2, v1, d120))}`);
+  o.push(`Q ${pzF(v2)} ${pzF(pzToward(v2, v3, d120))}`);
+  o.push(`L ${pzF(pzToward(v3, v2, d60))}`);
+  o.push(`Q ${pzF(v3)} ${pzF(pzPt(a1, PZ_R - d60, 0))}`);
+  o.push(`L ${pzF(pzKnobPt(a1, [-PZ_KNOB_START[0], 0]))}`);
+
+  const chain: PzPoint[] = [PZ_KNOB_START, ...PZ_KNOB.map((s) => s[2])];
+  for (let j = PZ_KNOB.length - 1; j >= 0; j--) {
+    const [c1, c2] = PZ_KNOB[j];
+    o.push(`C ${pzF(pzKnobPt(a1, c2))} ${pzF(pzKnobPt(a1, c1))} ${pzF(pzKnobPt(a1, chain[j]))}`);
+  }
+  o.push(`L ${pzF(pzPt(a1, dC, 0))}`);
+  o.push(`Q ${pzF(C)} ${pzF(start)}`);
+  o.push('Z');
+  return o.join(' ');
+};
+
+// Positioning lands first, then Business model, then Growth.
+const PZ_PIECES = [
+  { id: 'positioning', a0: 150, fill: 'rgba(255,255,255,0.10)', fly: 210, delay: 0 },
+  { id: 'model', a0: -90, fill: 'rgba(96,165,250,0.18)', fly: -30, delay: 0.18 },
+  { id: 'growth', a0: 30, fill: 'rgba(96,165,250,0.40)', fly: 90, delay: 0.36 },
+].map((p) => ({
+  ...p,
+  d: pzPiecePath(p.a0),
+  fx: Math.round(Math.cos(pzRad(p.fly)) * 46),
+  fy: Math.round(Math.sin(pzRad(p.fly)) * 46),
+}));
+
+const FundraisingPuzzle: FC = () => (
+  <div className="w-full max-w-sm">
+    <style>{`
+      @keyframes rcPzIn   { from { opacity: 0; transform: translate(var(--fx), var(--fy)); } to { opacity: 1; transform: translate(0, 0); } }
+      @keyframes rcPzFade { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes rcPzPulse { 0% { opacity: 0.55; transform: scale(0.6); } 100% { opacity: 0; transform: scale(2.6); } }
+      .rc-pz-piece { animation: rcPzIn 0.95s cubic-bezier(0.22,1,0.36,1) both; }
+      .rc-pz-text  { animation: rcPzFade 0.5s ease-out 1.2s both; }
+      .rc-pz-cap   { animation: rcPzFade 0.6s ease-out 1.35s both; }
+      .rc-pz-node  { animation: rcPzFade 0.4s ease-out 1.15s both; }
+      .rc-pz-ring  { transform-box: fill-box; transform-origin: center; animation: rcPzPulse 2.4s ease-out 1.5s infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .rc-pz-piece, .rc-pz-text, .rc-pz-cap, .rc-pz-node { animation: none; }
+        .rc-pz-ring { animation: none; opacity: 0; }
+      }
+    `}</style>
+
+    <svg
+      viewBox="0 0 400 340"
+      className="w-full h-auto"
+      role="img"
+      aria-label="Three interlocking puzzle pieces – Positioning, Business model and Growth – meeting at one point to form fundraising"
+    >
+      <defs>
+        {PZ_PIECES.map((p) => (
+          <React.Fragment key={p.id}>
+            <mask id={`rc-pz-m-${p.id}`} maskUnits="userSpaceOnUse" x="0" y="0" width="400" height="340">
+              <rect width="400" height="340" fill="#fff" />
+              <path d={p.d} fill="none" stroke="#000" strokeWidth={PZ_GAP} strokeLinejoin="round" />
+            </mask>
+            <clipPath id={`rc-pz-c-${p.id}`}>
+              <path d={p.d} />
+            </clipPath>
+          </React.Fragment>
+        ))}
+      </defs>
+
+      {PZ_PIECES.map((p) => (
+        <g
+          key={p.id}
+          className="rc-pz-piece"
+          style={{ '--fx': `${p.fx}px`, '--fy': `${p.fy}px`, animationDelay: `${p.delay}s` } as React.CSSProperties}
+        >
+          <g mask={`url(#rc-pz-m-${p.id})`}>
+            <path d={p.d} fill={p.fill} />
+            <g clipPath={`url(#rc-pz-c-${p.id})`}>
+              <path d={p.d} fill="none" stroke="#93C5FD" strokeWidth={PZ_GAP + 3} strokeLinejoin="round" />
+            </g>
+          </g>
+        </g>
+      ))}
+
+      <g className="rc-pz-text" textAnchor="middle" fill="#E2EBF5" fontSize="16" fontWeight={600}>
+        <text x="128" y="112">Positioning</text>
+        <text x="128" y="130" fontSize="11" fontWeight={400} fill="#93C5FD">Your story</text>
+
+        <text x="268" y="138">Business</text>
+        <text x="268" y="156">model</text>
+        <text x="268" y="174" fontSize="11" fontWeight={400} fill="#93C5FD">Your numbers</text>
+
+        <text x="190" y="272">Growth</text>
+        <text x="190" y="290" fontSize="11" fontWeight={400} fill="#93C5FD">Your capital</text>
+      </g>
+
+      {/* The one point where all three meet – this is where the raise happens */}
+      <circle className="rc-pz-ring" cx={PZ_CX} cy={PZ_CY} r={7} fill="none" stroke="#ffffff" strokeWidth={1.5} />
+      <circle className="rc-pz-node" cx={PZ_CX} cy={PZ_CY} r={4.5} fill="#ffffff" style={{ filter: 'drop-shadow(0 0 6px rgba(147,197,253,0.9))' }} />
+    </svg>
+
+    <p className="rc-pz-cap text-white text-lg text-center mt-2" style={{ fontWeight: 500 }}>
+      Fundraising
+    </p>
+    <p className="rc-pz-cap text-white/60 text-sm text-center mt-1">
+      Story, numbers and capital – fitted at one point.
+    </p>
+  </div>
+);
 
 interface PageHeroProps {
   service: RaiseCapitalData;
@@ -235,7 +281,7 @@ const PageHero: FC<PageHeroProps> = ({ service, onBuy }) => {
               <div className="flex items-center gap-3 flex-wrap">
               </div>
 
-              <p className="text-xs text-blue-300/70">
+              <p className="text-sm sm:text-base text-blue-300">
                 {service.tagline}
               </p>
 
@@ -286,14 +332,17 @@ const PageHero: FC<PageHeroProps> = ({ service, onBuy }) => {
               >
                 Get Started
               </button>
+              <p className="text-xs text-gray-500 w-full sm:w-auto">
+                {service.priceDisplay} flat fee · no success fee
+              </p>
             </div>
           </div>
 
           <div
-            className="relative h-56 sm:h-72 lg:h-[420px] flex items-center justify-center lg:justify-end"
+            className="relative min-h-[22rem] sm:min-h-[26rem] lg:min-h-0 lg:h-[420px] flex items-center justify-center lg:justify-end"
             aria-hidden="true"
           >
-            <ClosedLoopDiagram />
+            <FundraisingPuzzle />
           </div>
         </div>
       </div>
@@ -302,163 +351,309 @@ const PageHero: FC<PageHeroProps> = ({ service, onBuy }) => {
 };
 
 // ════════════════════════════════════════════════════════════════
-// CHALLENGE WE SOLVE – 80/20 SPLIT, RESPONSIVE STACK ON MOBILE
+// SECTION 2 — "THIS IS PROBABLY YOUR FUNDRAISE PLAN"
+// Bento: three tall boxes (1 : 1 : 2 wide) + one full-width verdict.
 // ════════════════════════════════════════════════════════════════
 
-const ExcerptSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
+const PlanBentoSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
+  const plan = service.plan;
   const rgb = service.accentColorRgb;
-  const ac = service.accentColor;
+  if (!plan) return null;
 
   return (
-    <section
-      className="svc-py-72"
-      style={{
-        backgroundColor: '#061528',
-      }}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div style={{ marginBottom: '40px' }}>
-          <span style={{
-            fontSize: '13px',
-            fontWeight: 500,
-            color: `rgba(${rgb},0.6)`,
-          }}>
-            The challenge we solve
-          </span>
-        </div>
-
-        <div className="svc-flex-wrap">
-          {/* Left excerpt */}
-          <div className="svc-flex-left">
-            <p style={{
-              fontSize: 'clamp(1.15rem, 1.4vw + 0.8rem, 1.6rem)',
-              fontWeight: 300,
-              lineHeight: 1.35,
-              color: '#C8D8EA',
-              margin: 0,
-            }}>
-              {service.excerpt}
-            </p>
-          </div>
-
-          {/* Right indices – no numbers, just bullet style */}
-          <div className="svc-flex-right">
-            <div style={{ marginBottom: '16px' }}>
-              <span style={{
-                fontSize: '13px',
-                fontWeight: 500,
-                color: ac,
-              }}>
-                Impact indices
-              </span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {service.impactIndices.map((idx, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                  <div style={{
-                    width: '6px',
-                    height: '6px',
-                    borderRadius: '50%',
-                    background: ac,
-                    marginTop: '8px',
-                    flexShrink: 0,
-                  }} />
-                  <p style={{ fontSize: '14px', lineHeight: 1.5, color: '#7A9ABE', margin: 0 }}>{idx}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-};
-
-// ════════════════════════════════════════════════════════════════
-// NEW — YOUR INVESTOR LIST IS THE WORST FUNDRAISING STRATEGY
-// (brochure page 1: "Results will look like this")
-// ════════════════════════════════════════════════════════════════
-
-const ListApproachSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
-  const rgb = service.accentColorRgb;
-  const results = service.listApproachResults;
-  if (!results || results.length === 0) return null;
-
-  return (
-    <section className="svc-py-72" style={{ backgroundColor: '#0A1E3D' }}>
+    <section className="svc-py-72" style={{ backgroundColor: '#061528' }}>
       <style>{`
-        .rc-results-banner {
-          background: #0F2647;
-          border-radius: 10px;
-          padding: 32px;
-          margin-bottom: 40px;
-        }
-        .rc-results-grid {
+        .rc-pl-grid {
           display: grid;
-          grid-template-columns: repeat(2, 1fr);
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-areas:
+            "cold linkedin referral referral"
+            "verdict verdict verdict verdict";
           gap: 20px;
         }
-        .rc-result-card {
-          border: 1.5px solid rgba(255,255,255,0.16);
+        .rc-pl-card {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+          min-height: 360px;
+          background: #0F2647;
+          border: 1.5px solid rgba(255,255,255,0.12);
           border-radius: 10px;
-          padding: 24px 28px;
-          transition: border-color 0.2s, transform 0.2s;
+          padding: 28px;
+          transition: border-color 0.25s, transform 0.25s;
         }
-        .rc-result-card:hover {
-          border-color: rgba(147,197,253,0.5);
-          transform: translateY(-2px);
+        .rc-pl-card:hover { border-color: rgba(147,197,253,0.4); transform: translateY(-2px); }
+        .rc-pl-referral {
+          background: linear-gradient(145deg, rgba(96,165,250,0.12) 0%, rgba(96,165,250,0.03) 100%);
+          border-color: rgba(147,197,253,0.35);
         }
-        .rc-result-card.rc-align-right { text-align: right; }
+        .rc-pl-chip { font-size: 12px; font-weight: 500; color: #7A9ABE; }
+        .rc-pl-stat {
+          font-size: clamp(2.4rem, 3.4vw, 3.2rem);
+          font-weight: 300;
+          line-height: 1;
+          color: #E2EBF5;
+          margin: 4px 0 0;
+        }
+        .rc-pl-statnote { font-size: 12.5px; line-height: 1.5; color: #7A9ABE; margin: 6px 0 0; }
+        .rc-pl-title { font-size: clamp(1.25rem, 1.8vw, 1.6rem); font-weight: 500; color: #E8EEF5; margin: 0; line-height: 1.25; }
+        .rc-pl-body { font-size: 14px; line-height: 1.7; color: #8BAAC8; margin: 0; }
+        .rc-pl-pull {
+          margin: auto 0 0;
+          padding-top: 18px;
+          border-top: 1px solid rgba(147,197,253,0.2);
+          font-size: 15px;
+          font-weight: 500;
+          line-height: 1.5;
+          color: #93C5FD;
+        }
+        .rc-pl-verdict {
+          display: flex;
+          align-items: center;
+          gap: 28px;
+          background: rgba(239,68,68,0.07);
+          border: 1.5px solid rgba(239,68,68,0.35);
+          border-radius: 10px;
+          padding: 30px 32px;
+        }
+        .rc-pl-vlabel {
+          flex-shrink: 0;
+          font-size: 12px;
+          font-weight: 600;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: #FCA5A5;
+        }
+        .rc-pl-vtext {
+          margin: 0;
+          font-size: clamp(1.15rem, 2vw, 1.65rem);
+          font-weight: 300;
+          line-height: 1.4;
+          color: #F1F5F9;
+        }
+        @media (max-width: 1024px) {
+          .rc-pl-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-areas:
+              "cold linkedin"
+              "referral referral"
+              "verdict verdict";
+          }
+          .rc-pl-card { min-height: 0; }
+        }
         @media (max-width: 640px) {
-          .rc-results-banner { padding: 22px; margin-bottom: 28px; }
-          .rc-results-grid { grid-template-columns: 1fr; gap: 14px; }
-          .rc-result-card.rc-align-right { text-align: left; }
-          .rc-result-card { padding: 20px; }
+          .rc-pl-grid {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas: "cold" "linkedin" "referral" "verdict";
+          }
+          .rc-pl-card { padding: 22px; }
+          .rc-pl-verdict { flex-direction: column; align-items: flex-start; gap: 12px; padding: 22px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rc-pl-card { transition: none; }
+          .rc-pl-card:hover { transform: none; }
         }
       `}</style>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="rc-results-banner">
-          <p style={{
-            fontSize: 'clamp(1.3rem, 2vw, 1.75rem)',
-            fontWeight: 500,
-            color: '#E8EEF5',
-            margin: '0 0 10px',
-            lineHeight: 1.25,
-          }}>
-            Your investor list is the worst fundraising strategy.
-          </p>
-          <p style={{ fontSize: '14px', lineHeight: 1.7, color: '#7A9ABE', margin: 0, maxWidth: '640px' }}>
-            Building a list, sending cold emails and waiting for a cheque feels like progress. For most founders, it ends in silence.
-          </p>
+        <div style={{ marginBottom: '20px' }}>
+          <span style={{ fontSize: '13px', fontWeight: 500, color: `rgba(${rgb},0.6)` }}>{plan.eyebrow}</span>
         </div>
+        <h2 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.6rem)', fontWeight: 300, lineHeight: 1.2, color: '#E2EBF5', margin: '0 0 36px' }}>
+          {plan.heading}<br />
+          <span style={{ color: '#93C5FD' }}>{plan.headingAccent}</span>
+        </h2>
 
-        <p style={{
-          textAlign: 'center',
-          fontSize: '13px',
-          fontWeight: 500,
-          color: `rgba(${rgb},0.6)`,
-          marginBottom: '24px',
-        }}>
-          Results will look like this
-        </p>
-
-        <div className="rc-results-grid">
-          {results.map((r, i) => (
-            <div key={r.title} className={`rc-result-card${i % 2 === 0 ? ' rc-align-right' : ''}`}>
-              <p style={{ fontSize: '18px', fontWeight: 500, color: '#E2EBF5', margin: '0 0 8px' }}>
-                {r.title}
-              </p>
-              <p style={{ fontSize: '14px', lineHeight: 1.6, color: '#7A9ABE', margin: 0 }}>
-                {r.description}
-              </p>
-            </div>
+        <div className="rc-pl-grid">
+          {plan.cards.map((c) => (
+            <article
+              key={c.id}
+              className={`rc-pl-card${c.id === 'referral' ? ' rc-pl-referral' : ''}`}
+              style={{ gridArea: c.id === 'linkedin' ? 'linkedin' : c.id === 'referral' ? 'referral' : 'cold' }}
+            >
+              <span className="rc-pl-chip">{c.chip}</span>
+              {c.stat && (
+                <div>
+                  <p className="rc-pl-stat">{c.stat}</p>
+                  {c.statNote && <p className="rc-pl-statnote">{c.statNote}</p>}
+                </div>
+              )}
+              <h3 className="rc-pl-title">{c.title}</h3>
+              {c.body.map((p) => (
+                <p key={p} className="rc-pl-body">{p}</p>
+              ))}
+              {c.pull && <p className="rc-pl-pull">{c.pull}</p>}
+            </article>
           ))}
+
+          <div className="rc-pl-verdict" style={{ gridArea: 'verdict' }}>
+            <span className="rc-pl-vlabel">{plan.verdictLabel}</span>
+            <p className="rc-pl-vtext">{plan.verdict}</p>
+          </div>
         </div>
       </div>
     </section>
   );
 };
+
+
+// ════════════════════════════════════════════════════════════════
+// SECTION 3 — "A BUSINESS NEEDS CAPITAL."
+// Animated bars only: Pre-seed, Seed, Pre-Series A, Series A, and a
+// final unmarked bar carrying an asterisk. Bars grow when scrolled
+// into view. Copy sits to the right of the chart.
+// ════════════════════════════════════════════════════════════════
+
+const CAPITAL_BAR_HEIGHTS = [24, 40, 58, 78, 100];
+
+const CapitalSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
+  const cap = service.capital;
+  const rgb = service.accentColorRgb;
+  const ref = useRef<HTMLDivElement>(null);
+  const [armed, setArmed] = useState(false);
+  const [play, setPlay] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    setArmed(true);
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setPlay(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.35 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  if (!cap) return null;
+
+  const labels = [...cap.stages, ''];
+
+  return (
+    <section className="svc-py-72" style={{ backgroundColor: '#0A1E3D' }}>
+      <style>{`
+        .rc-cb-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          gap: 56px;
+          align-items: center;
+        }
+        .rc-cb-bars  { display: flex; align-items: flex-end; gap: 14px; height: 320px; }
+        .rc-cb-slot  { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; }
+        .rc-cb-bar {
+          width: 100%;
+          border-radius: 8px 8px 2px 2px;
+          background: linear-gradient(180deg, #93C5FD 0%, #3B82F6 100%);
+          box-shadow: 0 0 28px rgba(59,130,246,0.25);
+          transform-origin: bottom;
+        }
+        .rc-cb-bar.rc-cb-last {
+          background: linear-gradient(180deg, rgba(147,197,253,0.0) 0%, rgba(96,165,250,0.35) 100%);
+          border: 1.5px dashed rgba(147,197,253,0.55);
+          border-bottom: none;
+          box-shadow: none;
+        }
+        .rc-cb-labels { display: flex; gap: 14px; margin-top: 14px; }
+        .rc-cb-label {
+          flex: 1;
+          min-width: 0;
+          text-align: center;
+          font-size: 12.5px;
+          font-weight: 500;
+          line-height: 1.35;
+          color: #93C5FD;
+        }
+        .rc-cb-star { font-size: 30px; line-height: 0.9; font-weight: 300; color: #E2EBF5; }
+        .rc-cb-foot { margin: 22px 0 0; font-size: 13px; line-height: 1.7; color: #7A9ABE; }
+        .rc-cb-foot b { color: #E2EBF5; font-weight: 500; }
+
+        .rc-cb-armed .rc-cb-bar   { transform: scaleY(0); }
+        .rc-cb-armed .rc-cb-label { opacity: 0; }
+        .rc-cb-armed.rc-cb-play .rc-cb-bar {
+          transform: scaleY(1);
+          transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1) var(--d);
+        }
+        .rc-cb-armed.rc-cb-play .rc-cb-label {
+          opacity: 1;
+          transition: opacity 0.5s ease-out calc(var(--d) + 0.5s);
+        }
+
+        @media (max-width: 900px) {
+          .rc-cb-layout { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+        }
+        @media (max-width: 640px) {
+          .rc-cb-bars { height: 240px; gap: 9px; }
+          .rc-cb-labels { gap: 9px; }
+          .rc-cb-label { font-size: 11px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rc-cb-armed .rc-cb-bar { transform: none; }
+          .rc-cb-armed .rc-cb-label { opacity: 1; }
+          .rc-cb-armed.rc-cb-play .rc-cb-bar, .rc-cb-armed.rc-cb-play .rc-cb-label { transition: none; }
+        }
+      `}</style>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div style={{ marginBottom: '20px' }}>
+          <span style={{ fontSize: '13px', fontWeight: 500, color: `rgba(${rgb},0.6)` }}>{cap.eyebrow}</span>
+        </div>
+        <h2 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.6rem)', fontWeight: 300, lineHeight: 1.2, color: '#E2EBF5', margin: '0 0 44px' }}>
+          {cap.heading} <span style={{ color: '#93C5FD' }}>{cap.headingAccent}</span>
+        </h2>
+
+        <div className="rc-cb-layout">
+          <div>
+            <div
+              ref={ref}
+              className={`${armed ? 'rc-cb-armed' : ''}${play ? ' rc-cb-play' : ''}`}
+              role="img"
+              aria-label={`Funding stages, rising: ${cap.stages.join(', ')}, and a final stage beyond them`}
+            >
+              <div className="rc-cb-bars" aria-hidden="true">
+                {CAPITAL_BAR_HEIGHTS.map((h, i) => (
+                  <div key={i} className="rc-cb-slot">
+                    <div
+                      className={`rc-cb-bar${i === CAPITAL_BAR_HEIGHTS.length - 1 ? ' rc-cb-last' : ''}`}
+                      style={{ height: `${h}%`, '--d': `${i * 0.16}s` } as React.CSSProperties}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="rc-cb-labels" aria-hidden="true">
+                {labels.map((l, i) => (
+                  <div key={i} className="rc-cb-label" style={{ '--d': `${i * 0.16}s` } as React.CSSProperties}>
+                    {l === '' ? <span className="rc-cb-star">*</span> : l}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <p className="rc-cb-foot">
+              <b>*</b> {cap.footnote}
+            </p>
+          </div>
+
+          <div>
+            <p style={{ fontSize: 'clamp(1.5rem, 2.6vw, 2.2rem)', fontWeight: 300, lineHeight: 1.25, color: '#E2EBF5', margin: '0 0 18px' }}>
+              {cap.statement}
+            </p>
+            <p style={{ fontSize: '17px', lineHeight: 1.6, color: '#8BAAC8', margin: '0 0 18px' }}>
+              {cap.support}
+            </p>
+            <p style={{ fontSize: '17px', lineHeight: 1.6, fontWeight: 500, color: '#93C5FD', margin: 0 }}>
+              {cap.close}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
 
 // ════════════════════════════════════════════════════════════════
 // NEW — S-CURVE: DAY 0 (LOWER-LEFT END) → DAY 21 (UPPER-RIGHT END)
@@ -488,7 +683,6 @@ interface SCurveGeo {
   end: Pt;
   brackets: { d: string; label: string; lx: number; ly: number; angle: number }[];
   gapCircle: { cx: number; cy: number; r: number } | null;
-  fading: { x1: number; x2: number; y: number } | null;
 }
 
 type OverlayAlign =
@@ -611,9 +805,8 @@ const SCurveSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
     });
 
     const gapCircle = stages[0] ? { cx: stages[0].x, cy: stages[0].y - 58, r: 58 } : null;
-    const fading = stages[1] ? { x1: stages[1].x, x2: 830, y: stages[1].y } : null;
 
-    setGeo({ stages, start: at(0), end: at(1), brackets, gapCircle, fading });
+    setGeo({ stages, start: at(0), end: at(1), brackets, gapCircle });
   }, [data]);
 
   // Start the drawing animation when the curve scrolls into view
@@ -643,30 +836,12 @@ const SCurveSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
 
         .rc-sc-layout {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-          grid-template-areas:
-            "head  end"
-            "curve curve"
-            "start note";
-          gap: 28px 48px;
-          align-items: end;
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "head" "curve";
+          gap: 28px;
         }
-        .rc-sc-head  { grid-area: head; align-self: start; }
-        .rc-sc-end   { grid-area: end; justify-self: end; max-width: 460px; width: 100%; }
+        .rc-sc-head  { grid-area: head; }
         .rc-sc-curve { grid-area: curve; min-width: 0; }
-        .rc-sc-start { grid-area: start; max-width: 460px; width: 100%; align-self: start; }
-        .rc-sc-note  { grid-area: note; align-self: start; justify-self: end; max-width: 420px; }
-
-        .rc-sc-card {
-          border: 1.5px solid rgba(255,255,255,0.16);
-          border-radius: 10px;
-          padding: 24px 26px;
-          background: #0A1E3D;
-        }
-        .rc-sc-card.rc-sc-card-end {
-          border-color: rgba(147,197,253,0.45);
-          background: linear-gradient(145deg, rgba(96,165,250,0.10) 0%, rgba(96,165,250,0.02) 100%);
-        }
 
         /* Curve figure: SVG + HTML text layer of identical size */
         .rc-sc-figure { position: relative; width: 100%; }
@@ -708,9 +883,18 @@ const SCurveSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
 
         .rc-sc-mobile { display: none; }
 
+        /* Valley of death: a red, blinking dot (replaces the old dotted line) */
+        @keyframes rcScBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+        @keyframes rcScPing  { 0% { opacity: 0.75; transform: scale(1); } 100% { opacity: 0; transform: scale(3.4); } }
+        .rc-sc-ping { opacity: 0; transform-box: fill-box; transform-origin: center; }
+        .rc-sc-play .rc-sc-ping  { animation: rcScPing 1.7s ease-out infinite; }
+        .rc-sc-play .rc-sc-alert { animation: rcScPop 0.4s ease-out both, rcScBlink 1.3s ease-in-out infinite; }
+        .rc-sc-lbl-alert { color: #FCA5A5; }
+
         @media (prefers-reduced-motion: reduce) {
           .rc-sc-line { stroke-dashoffset: 0; animation: none !important; }
           .rc-sc-dot, .rc-sc-ov, .rc-sc-extra { opacity: 1; animation: none !important; }
+          .rc-sc-ping { animation: none !important; }
         }
 
         /* ── Tablet (≤1024px) ─────────────────────────────────── */
@@ -722,17 +906,6 @@ const SCurveSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
         }
 
         /* ── Small tablet (≤900px): stack the layout ──────────── */
-        @media (max-width: 900px) {
-          .rc-sc-layout {
-            grid-template-columns: minmax(0, 1fr);
-            grid-template-areas: "head" "start" "curve" "end" "note";
-            gap: 24px;
-          }
-          .rc-sc-end, .rc-sc-start, .rc-sc-note {
-            justify-self: stretch;
-            max-width: none;
-          }
-        }
 
         /* ── Phone (≤640px): simple line, list instead of labels ─ */
         @media (max-width: 640px) {
@@ -741,7 +914,6 @@ const SCurveSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
           .rc-sc-fade { stroke-width: 3px; }
           .rc-sc-hide-sm { display: none; }
           .rc-sc-mobile { display: block; }
-          .rc-sc-card { padding: 20px; }
           .rc-sc-day { font-size: 10px; }
         }
       `}</style>
@@ -769,24 +941,6 @@ const SCurveSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
             </p>
           </div>
 
-          {/* UPPER-RIGHT END — where you finish */}
-          <div className="rc-sc-end">
-            <div className="rc-sc-card rc-sc-card-end">
-              <EndCardHeader day={data.end.day} caption={data.end.caption} highlight />
-              <p style={{ fontSize: '18px', fontWeight: 500, color: '#E8EEF5', margin: '0 0 14px', lineHeight: 1.3 }}>
-                {data.end.title}
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {data.end.points.map((pt, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                    <TickBox size={18} bg="rgba(147,197,253,0.15)" />
-                    <p style={{ fontSize: '13.5px', lineHeight: 1.5, color: '#C8DAEA', margin: 0 }}>{pt}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
           {/* THE CURVE */}
           <div className="rc-sc-curve">
             <div
@@ -808,21 +962,6 @@ const SCurveSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
                     <stop offset="100%" stopColor="#94A3B8" />
                   </radialGradient>
                 </defs>
-
-                {/* Fading signal — the investor-list route */}
-                {geo?.fading && (
-                  <line
-                    x1={geo.fading.x1}
-                    y1={geo.fading.y}
-                    x2={geo.fading.x2}
-                    y2={geo.fading.y}
-                    stroke="rgba(147,197,253,0.45)"
-                    strokeDasharray="2 5"
-                    strokeLinecap="round"
-                    className="rc-sc-extra rc-sc-fade"
-                    style={{ animationDelay: '1.2s' }}
-                  />
-                )}
 
                 {/* Readiness gap circle (mirrors the "hype cycle" loop) */}
                 {geo?.gapCircle && (
@@ -871,21 +1010,46 @@ const SCurveSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
                   className="rc-sc-line rc-sc-main"
                 />
 
-                {/* Stage dots */}
-                {geo?.stages.map((p, i) => (
-                  <circle
-                    key={data.stages[i].label}
-                    cx={p.x}
-                    cy={p.y}
-                    r={p.r}
-                    fill="url(#rc-sc-pearl)"
-                    className="rc-sc-dot"
-                    style={{
-                      animationDelay: `${0.3 + data.stages[i].at * 2.4}s`,
-                      filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.45))',
-                    }}
-                  />
-                ))}
+                {/* Stage dots — the valley of death is a red blinking dot */}
+                {geo?.stages.map((p, i) => {
+                  const st = data.stages[i];
+                  const delay = 0.3 + st.at * 2.4;
+                  if (st.alert) {
+                    return (
+                      <g key={st.label}>
+                        <circle
+                          cx={p.x} cy={p.y} r={p.r + 3}
+                          fill="none" stroke="#EF4444" strokeWidth={3}
+                          className="rc-sc-ping"
+                          style={{ animationDelay: `${delay + 0.6}s` }}
+                        />
+                        <circle
+                          cx={p.x} cy={p.y} r={p.r + 3}
+                          fill="#EF4444"
+                          className="rc-sc-dot rc-sc-alert"
+                          style={{
+                            animationDelay: `${delay}s, ${delay + 0.7}s`,
+                            filter: 'drop-shadow(0 0 10px rgba(239,68,68,0.85))',
+                          }}
+                        />
+                      </g>
+                    );
+                  }
+                  return (
+                    <circle
+                      key={st.label}
+                      cx={p.x}
+                      cy={p.y}
+                      r={p.r}
+                      fill="url(#rc-sc-pearl)"
+                      className="rc-sc-dot"
+                      style={{
+                        animationDelay: `${delay}s`,
+                        filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.45))',
+                      }}
+                    />
+                  );
+                })}
               </svg>
 
               {/* ── HTML text layer ── */}
@@ -910,15 +1074,6 @@ const SCurveSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
                     className="rc-sc-day"
                     delay={2.6}
                   />
-
-                  {geo.fading && (
-                    <ScOverlay
-                      x={geo.fading.x2} y={geo.fading.y + 16} align="belowEnd"
-                      text={data.fadingLabel}
-                      className="rc-sc-fadel rc-sc-hide-sm"
-                      delay={1.3}
-                    />
-                  )}
 
                   {geo.gapCircle && (
                     <ScOverlay
@@ -948,7 +1103,7 @@ const SCurveSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
                         key={s.label}
                         x={pos.x} y={pos.y} align={pos.align}
                         text={s.label}
-                        className="rc-sc-lbl rc-sc-hide-sm"
+                        className={`${s.alert ? 'rc-sc-lbl rc-sc-lbl-alert' : 'rc-sc-lbl'} rc-sc-hide-sm`}
                         delay={0.4 + s.at * 2.4}
                       />
                     );
@@ -963,7 +1118,7 @@ const SCurveSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
                 <li key={s.label} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '7px 0' }}>
                   <span style={{
                     width: '24px', height: '24px', borderRadius: '50%',
-                    background: 'rgba(147,197,253,0.15)', color: '#93C5FD',
+                    background: s.alert ? 'rgba(239,68,68,0.2)' : 'rgba(147,197,253,0.15)', color: s.alert ? '#FCA5A5' : '#93C5FD',
                     fontSize: '12px', fontWeight: 600,
                     display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                   }}>
@@ -976,1149 +1131,422 @@ const SCurveSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
               ))}
             </ol>
           </div>
-
-          {/* LOWER-LEFT END — where you start */}
-          <div className="rc-sc-start">
-            <div className="rc-sc-card">
-              <EndCardHeader day={data.start.day} caption={data.start.caption} />
-              <p style={{ fontSize: '18px', fontWeight: 500, color: '#E8EEF5', margin: '0 0 14px', lineHeight: 1.3 }}>
-                {data.start.title}
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {data.start.points.map((pt, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                    <CrossBox />
-                    <p style={{ fontSize: '13.5px', lineHeight: 1.5, color: '#8BAAC8', margin: 0 }}>{pt}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Note on the fading line */}
-          <div className="rc-sc-note">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-              <svg width="40" height="4" aria-hidden="true">
-                <line x1="1" y1="2" x2="39" y2="2" stroke="rgba(147,197,253,0.6)" strokeWidth={1.5} strokeDasharray="2 4" strokeLinecap="round" />
-              </svg>
-              <span style={{ fontSize: '12px', fontWeight: 500, color: '#93C5FD' }}>Investor-list route</span>
-            </div>
-            <p style={{ fontSize: '13px', lineHeight: 1.7, color: '#5A7EA0', margin: 0 }}>
-              {data.fadingNote}
-            </p>
-          </div>
         </div>
       </div>
     </section>
   );
 };
 
-const EndCardHeader: FC<{ day: string; caption: string; highlight?: boolean }> = ({ day, caption, highlight }) => (
-  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
-    <span style={{
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: '6px',
-      borderRadius: '6px',
-      padding: '4px 10px',
-      background: highlight ? 'rgba(147,197,253,0.18)' : 'rgba(255,255,255,0.08)',
-      fontSize: '11px',
-      fontWeight: 600,
-      color: highlight ? '#BFDBFE' : '#C8D8EA',
-    }}>
-      <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: highlight ? '#93C5FD' : '#7A9ABE' }} />
-      {day}
-    </span>
-    <span style={{ fontSize: '12px', color: '#5A7EA0' }}>{caption}</span>
-  </div>
+
+// ════════════════════════════════════════════════════════════════
+// MID-PAGE CTA — appears once the visitor has seen the transformation
+// ════════════════════════════════════════════════════════════════
+
+const MidCTA: FC<{ service: RaiseCapitalData; onBuy: () => void }> = ({ service, onBuy }) => (
+  <section className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16" style={{ backgroundColor: '#0A1E3D' }}>
+    <style>{`
+      .rc-mid-cta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        border-radius: 10px;
+        padding: 28px 32px;
+        background: linear-gradient(145deg, rgba(96,165,250,0.12) 0%, rgba(96,165,250,0.03) 100%);
+        border: 1.5px solid rgba(147,197,253,0.25);
+      }
+      @media (max-width: 640px) {
+        .rc-mid-cta { flex-direction: column; align-items: stretch; padding: 22px; gap: 18px; }
+      }
+    `}</style>
+    <div className="max-w-7xl mx-auto">
+      <div className="rc-mid-cta">
+        <div>
+          <p style={{ fontSize: 'clamp(1.1rem, 1.6vw, 1.4rem)', fontWeight: 500, color: '#E8EEF5', margin: '0 0 6px', lineHeight: 1.3 }}>
+            Book your seat now.
+          </p>
+          <p style={{ fontSize: '13.5px', color: '#7A9ABE', margin: 0, lineHeight: 1.6 }}>
+            21 days to funding-ready. One flat fee of {service.priceDisplay}. No success fee.
+          </p>
+        </div>
+        <button
+          onClick={onBuy}
+          className="bg-white text-[#002855] hover:shadow-md transition-shadow"
+          style={{
+            padding: '14px 32px',
+            borderRadius: '6px',
+            fontSize: '0.95rem',
+            fontWeight: 700,
+            border: 'none',
+            cursor: 'pointer',
+            flexShrink: 0,
+          }}
+        >
+          Book Your Seat
+        </button>
+      </div>
+    </div>
+  </section>
 );
 
 // ════════════════════════════════════════════════════════════════
-// CORE SERVICES – RESPONSIVE GRID COLLAPSE ON MOBILE/TABLET
+// SECTION 6 — "EVERYTHING YOU NEED"  (bento: 4 × 3, fully filled)
+//   a a b b
+//   a a c d
+//   e f g g
 // ════════════════════════════════════════════════════════════════
 
-const CoreServicesSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
+const NEEDS_AREAS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+
+const NeedsBentoSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
+  const needs = service.needs;
   const rgb = service.accentColorRgb;
-  const ac = service.accentColor;
-  const services = service.coreServices;
-
-  const cellBase: React.CSSProperties = {
-    background: '#0F2647',
-    borderRadius: '8px',
-    padding: '28px',
-    transition: 'background 0.2s, transform 0.2s',
-    cursor: 'default',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px',
-  };
-
-  const cellMuted: React.CSSProperties = {
-    ...cellBase,
-    background: '#0C2040',
-  };
-
-  const handleEnter = (e: React.MouseEvent<HTMLDivElement>) => {
-    e.currentTarget.style.background = '#143256';
-    e.currentTarget.style.transform = 'translateY(-2px)';
-  };
-  const handleLeave = (e: React.MouseEvent<HTMLDivElement>) => {
-    e.currentTarget.style.background = (e.currentTarget as HTMLDivElement).dataset.originalBg || '#0F2647';
-    e.currentTarget.style.transform = 'translateY(0)';
-  };
-
-  const SvcText = ({ children }: { children: string }) => (
-    <p style={{ fontSize: '14px', lineHeight: 1.5, color: '#C8DAEA', fontWeight: 400, margin: 0 }}>
-      {children}
-    </p>
-  );
-
-  return (
-    <section className="svc-py-72" style={{ backgroundColor: '#0A1E3D' }}>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div style={{ marginBottom: '48px' }}>
-          <span style={{
-            fontSize: '13px',
-            fontWeight: 500,
-            color: `rgba(${rgb},0.6)`,
-          }}>
-            Core services — always included
-          </span>
-        </div>
-
-        <div
-          className="svc-core-grid lg:gap-6"
-        >
-          {/* Hero cell */}
-          <div style={{ display: 'grid', gridTemplateRows: 'auto auto', gap: '20px' }} className="lg:gap-6">
-            <div
-              style={{
-                ...cellBase,
-                gridRow: 'span 2',
-                justifyContent: 'space-between',
-                gap: 0,
-                background: '#0F2647',
-              }}
-              data-original-bg="#0F2647"
-              onMouseEnter={handleEnter}
-              onMouseLeave={handleLeave}
-            >
-              <div>
-                <div style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  borderRadius: '6px',
-                  padding: '4px 10px',
-                  background: `rgba(${rgb},0.1)`,
-                  fontSize: '11px',
-                  fontWeight: 500,
-                  color: ac,
-                  marginBottom: '20px',
-                }}>
-                  <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: ac }} />
-                  Mandatory
-                </div>
-
-                <h2 style={{
-                  fontSize: 'clamp(1.6rem, 2.4vw, 2.2rem)',
-                  fontWeight: 400,
-                  lineHeight: 1.2,
-                  color: '#E8EEF5',
-                  marginBottom: '16px',
-                }}>
-                  Everything you need to raise.<br />
-                  <span style={{ color: ac, fontWeight: 300 }}>Included as standard.</span>
-                </h2>
-
-                <p style={{
-                  fontSize: '13px',
-                  lineHeight: 1.7,
-                  color: '#5A7EA0',
-                }}>
-                  No add-ons, no hidden extras. Every founder in the program receives all of these, in full, in the right order.
-                </p>
-              </div>
-
-              <div style={{
-                display: 'flex',
-                alignItems: 'baseline',
-                gap: '10px',
-                paddingTop: '28px',
-                marginTop: '28px',
-              }}>
-                <span style={{ fontSize: '40px', fontWeight: 300, color: ac, lineHeight: 1 }}>
-                  {services.length}
-                </span>
-                <span style={{ fontSize: '16px', color: `rgba(${rgb},0.6)`, lineHeight: 1.5 }}>
-                  Services included
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right 2x2 grid */}
-          <div
-            className="svc-core-right-grid lg:gap-6"
-          >
-            {[0, 1, 2, 3].map((idx) => (
-              <div
-                key={idx}
-                style={idx % 2 === 1 ? { ...cellMuted } : { ...cellBase }}
-                data-original-bg={idx % 2 === 1 ? '#0C2040' : '#0F2647'}
-                onMouseEnter={handleEnter}
-                onMouseLeave={handleLeave}
-              >
-                <SvcText>{services[idx]}</SvcText>
-              </div>
-            ))}
-          </div>
-
-          {/* Bottom row 3 items */}
-          <div
-            className="svc-core-bottom-grid lg:gap-6"
-          >
-            {[4, 5, 6].map((idx, i) => (
-              <div
-                key={idx}
-                style={i % 2 === 1 ? { ...cellMuted } : { ...cellBase }}
-                data-original-bg={i % 2 === 1 ? '#0C2040' : '#0F2647'}
-                onMouseEnter={handleEnter}
-                onMouseLeave={handleLeave}
-              >
-                <SvcText>{services[idx]}</SvcText>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-};
-
-// ════════════════════════════════════════════════════════════════
-// DELIVERABLES – 80/20 PROPORTION, RESPONSIVE STACK ON MOBILE
-// ════════════════════════════════════════════════════════════════
-
-const DeliverablesSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
-  const rgb = service.accentColorRgb;
-  const ac = service.accentColor;
-
-  return (
-    <section
-      className="svc-py-72"
-      style={{
-        backgroundColor: '#061528',
-      }}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div style={{ marginBottom: '40px' }}>
-          <span style={{
-            fontSize: '13px',
-            fontWeight: 500,
-            color: `rgba(${rgb},0.6)`,
-          }}>
-            Deliverables
-          </span>
-        </div>
-
-        <div className="svc-flex-wrap">
-          {/* Left – heading + count in single line */}
-          <div className="svc-flex-left">
-            <h2 style={{
-              fontSize: 'clamp(1.6rem, 2.6vw, 2.4rem)',
-              fontWeight: 300,
-              lineHeight: 1.2,
-              color: '#E2EBF5',
-              marginBottom: '24px',
-            }}>
-              Assets you keep.<br />
-              <span style={{ color: ac }}>Long after the raise.</span>
-            </h2>
-            <p style={{
-              fontSize: '14px',
-              lineHeight: 1.7,
-              color: '#4E6F8E',
-              maxWidth: '480px',
-              marginBottom: '32px',
-            }}>
-              You leave with the documents investors ask for – ready to share, defend and reuse in every round that follows.
-            </p>
-
-            {/* Single‑line count with label */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'baseline',
-              gap: '12px',
-              flexWrap: 'wrap',
-            }}>
-              <span style={{
-                fontSize: '3.5rem',
-                fontWeight: 300,
-                color: ac,
-                lineHeight: 1,
-              }}>
-                {service.deliverables.length}
-              </span>
-              <span style={{
-                fontSize: '16px',
-                fontWeight: 400,
-                color: `rgba(${rgb},0.7)`,
-                lineHeight: 1.4,
-              }}>
-                Investor-ready deliverables
-              </span>
-            </div>
-          </div>
-
-          {/* Right – deliverable list */}
-          <div className="svc-flex-right-wide">
-            <div style={{ marginBottom: '16px' }}>
-              <span style={{
-                fontSize: '13px',
-                fontWeight: 500,
-                color: ac,
-              }}>
-                What you receive
-              </span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {service.deliverables.map((d, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                  <TickBox size={20} bg={`rgba(${rgb},0.12)`} marginTop={1} />
-                  <p style={{
-                    fontSize: '14px',
-                    lineHeight: 1.5,
-                    color: '#8BAAC8',
-                    margin: 0,
-                  }}>
-                    {d}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-};
-
-// ════════════════════════════════════════════════════════════════
-// NEW — PROGRAM STRUCTURE (brochure page 3)
-// ════════════════════════════════════════════════════════════════
-
-const ProgramStructureSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
-  const rgb = service.accentColorRgb;
-  const phases = service.programStructure;
-  if (!phases || phases.length === 0) return null;
-
-  return (
-    <section className="svc-py-72" style={{ backgroundColor: '#0A1E3D' }}>
-      <style>{`
-        .rc-phase-grid {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 20px;
-        }
-        .rc-phase-card {
-          border: 1.5px solid rgba(255,255,255,0.14);
-          border-radius: 10px;
-          padding: 28px;
-          display: flex;
-          flex-direction: column;
-          transition: border-color 0.2s, transform 0.2s;
-        }
-        .rc-phase-card:hover {
-          border-color: rgba(147,197,253,0.45);
-          transform: translateY(-2px);
-        }
-        @media (max-width: 1024px) {
-          .rc-phase-grid { grid-template-columns: repeat(2, 1fr); }
-          .rc-phase-card:last-child { grid-column: span 2; }
-        }
-        @media (max-width: 720px) {
-          .rc-phase-grid { grid-template-columns: 1fr; gap: 14px; }
-          .rc-phase-card:last-child { grid-column: span 1; }
-        }
-        @media (max-width: 640px) {
-          .rc-phase-card { padding: 22px; }
-        }
-      `}</style>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div style={{ marginBottom: '20px' }}>
-          <span style={{ fontSize: '13px', fontWeight: 500, color: `rgba(${rgb},0.6)` }}>
-            Program structure
-          </span>
-        </div>
-        <h2 style={{
-          fontSize: 'clamp(1.6rem, 3vw, 2.4rem)',
-          fontWeight: 300,
-          lineHeight: 1.2,
-          color: '#E2EBF5',
-          marginBottom: '40px',
-        }}>
-          How the {service.programName || 'program'}<br />
-          <span style={{ color: '#93C5FD' }}>runs, phase by phase.</span>
-        </h2>
-
-        <div className="rc-phase-grid">
-          {phases.map((ph) => (
-            <div key={ph.step} className="rc-phase-card">
-              <span style={{
-                alignSelf: 'flex-start',
-                borderRadius: '6px',
-                padding: '4px 10px',
-                background: 'rgba(147,197,253,0.12)',
-                fontSize: '11px',
-                fontWeight: 600,
-                color: '#BFDBFE',
-                marginBottom: '18px',
-              }}>
-                {ph.step}
-              </span>
-              <p style={{ fontSize: '18px', fontWeight: 500, color: '#E8EEF5', margin: '0 0 10px', lineHeight: 1.3 }}>
-                {ph.title}
-              </p>
-              <p style={{ fontSize: '13.5px', lineHeight: 1.65, color: '#7A9ABE', margin: '0 0 18px' }}>
-                {ph.description}
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', marginBottom: ph.callout ? '22px' : 0 }}>
-                {ph.points.map((pt, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                    <div style={{
-                      width: '5px', height: '5px', borderRadius: '50%',
-                      background: '#93C5FD', marginTop: '8px', flexShrink: 0,
-                    }} />
-                    <p style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#C8DAEA', margin: 0 }}>{pt}</p>
-                  </div>
-                ))}
-              </div>
-
-              {ph.callout && (
-                <div style={{
-                  marginTop: 'auto',
-                  borderRadius: '8px',
-                  background: '#0F2647',
-                  padding: '16px 18px',
-                  display: 'flex',
-                  gap: '14px',
-                  alignItems: 'flex-start',
-                }}>
-                  <span style={{ fontSize: '2rem', fontWeight: 300, color: '#E2EBF5', lineHeight: 1 }}>
-                    {ph.callout.stat}
-                  </span>
-                  <p style={{ fontSize: '12.5px', lineHeight: 1.6, color: '#7A9ABE', margin: 0 }}>
-                    {ph.callout.text}
-                  </p>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-};
-
-// ════════════════════════════════════════════════════════════════
-// FLEXIBLE SERVICES – already responsive via Tailwind grid classes
-// ════════════════════════════════════════════════════════════════
-
-const FlexibleServicesSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
-  const rgb = service.accentColorRgb;
-  if (!service.flexibleServices) return null;
-
-  return (
-    <section
-      className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16"
-      style={{ backgroundColor: '#0A1E3D' }}
-    >
-      <div className="max-w-7xl mx-auto">
-        <p className="text-sm mb-3 text-blue-300/70">
-          Flexible services — choose up to {service.maxFlexibleSelections}
-        </p>
-        <h2
-          className="leading-tight mb-2 text-white"
-          style={{ fontSize: 'clamp(1.6rem, 3vw, 2.4rem)' }}
-        >
-          Customise your<br />
-          <span style={{ color: service.accentColor }}>engagement.</span>
-        </h2>
-        <p className="text-sm mb-10 max-w-lg text-gray-400">
-          Select up to {service.maxFlexibleSelections} of the following services when you complete your intake form.
-        </p>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {service.flexibleServices.map((fs, i) => (
-            <div
-              key={fs.id}
-              className="group cursor-default rounded-md overflow-hidden transition-all duration-300 hover:-translate-y-0.5"
-              style={{
-                backgroundColor: '#0F2744',
-                animation: `cardIn 0.4s cubic-bezier(0.22,1,0.36,1) ${i * 50}ms both`,
-              }}
-            >
-              <div className="px-5 py-5">
-                <div
-                  className="w-8 h-8 rounded-md flex items-center justify-center mb-4"
-                  style={{ backgroundColor: `rgba(${rgb},0.10)` }}
-                >
-                  <svg className="w-4 h-4" fill="none" stroke={service.accentColor} viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                  </svg>
-                </div>
-                <p className="text-sm font-medium mb-1 text-blue-300">{fs.label}</p>
-                <p className="text-xs text-gray-400 leading-relaxed">{fs.description}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-};
-
-// ════════════════════════════════════════════════════════════════
-// ROADMAP – HORIZONTAL SCROLLABLE, ALREADY MOBILE‑FRIENDLY
-// ════════════════════════════════════════════════════════════════
-
-const RoadmapSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
-  const ac = service.accentColor;
-
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const drag = useRef({ active: false, moved: false, startX: 0, startScroll: 0 });
-  const [canPrev, setCanPrev] = useState(false);
-  const [canNext, setCanNext] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [dragging, setDragging] = useState(false);
-
-  const updateState = useCallback(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const max = el.scrollWidth - el.clientWidth;
-    setCanPrev(el.scrollLeft > 4);
-    setCanNext(el.scrollLeft < max - 4);
-    setProgress(max > 0 ? el.scrollLeft / max : 1);
-  }, []);
-
-  useEffect(() => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    updateState();
-
-    // Vertical mouse wheel → horizontal scroll (only while there is room to move,
-    // so the page still scrolls normally once the row reaches either end)
-    const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-      const max = el.scrollWidth - el.clientWidth;
-      if (max <= 0) return;
-      const atStart = el.scrollLeft <= 0 && e.deltaY < 0;
-      const atEnd = el.scrollLeft >= max - 1 && e.deltaY > 0;
-      if (atStart || atEnd) return;
-      e.preventDefault();
-      el.scrollLeft += e.deltaY;
-    };
-
-    el.addEventListener('wheel', onWheel, { passive: false });
-    el.addEventListener('scroll', updateState, { passive: true });
-    window.addEventListener('resize', updateState);
-    return () => {
-      el.removeEventListener('wheel', onWheel);
-      el.removeEventListener('scroll', updateState);
-      window.removeEventListener('resize', updateState);
-    };
-  }, [updateState]);
-
-  const scrollByCard = (dir: 1 | -1) => {
-    const el = scrollerRef.current;
-    if (!el) return;
-    const card = el.querySelector<HTMLElement>('.roadmap-card');
-    const step = card ? card.offsetWidth + 24 : el.clientWidth * 0.8;
-    el.scrollBy({ left: dir * step, behavior: 'smooth' });
-  };
-
-  // Click-and-drag with the mouse (touch keeps native swipe)
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'mouse' || e.button !== 0) return;
-    const el = scrollerRef.current;
-    if (!el) return;
-    drag.current = { active: true, moved: false, startX: e.clientX, startScroll: el.scrollLeft };
-  };
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    const el = scrollerRef.current;
-    if (!d.active || !el) return;
-    const dx = e.clientX - d.startX;
-    if (!d.moved && Math.abs(dx) > 5) {
-      d.moved = true;
-      setDragging(true);
-      el.setPointerCapture(e.pointerId);
-    }
-    if (d.moved) el.scrollLeft = d.startScroll - dx;
-  };
-  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    const el = scrollerRef.current;
-    if (!d.active) return;
-    d.active = false;
-    if (el && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    setDragging(false);
-  };
-  // Block the click that follows a drag
-  const onClickCapture = (e: React.MouseEvent) => {
-    if (drag.current.moved) {
-      e.preventDefault();
-      e.stopPropagation();
-      drag.current.moved = false;
-    }
-  };
-
-  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'ArrowRight') { e.preventDefault(); scrollByCard(1); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); scrollByCard(-1); }
-  };
-
-  const showControls = canPrev || canNext;
-
-  return (
-    <section
-      className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16"
-      style={{ backgroundColor: '#0A1E3D' }}
-    >
-      <div className="max-w-7xl mx-auto">
-        <div className="roadmap-head">
-          <div>
-            <p className="text-sm mb-3 text-blue-300/70">
-              Your 21-day journey with us
-            </p>
-            <h2
-              className="leading-tight text-white"
-              style={{ fontSize: 'clamp(1.6rem, 3vw, 2.4rem)' }}
-            >
-              Client success<br />
-              <span style={{ color: ac }}>roadmap.</span>
-            </h2>
-          </div>
-
-          {showControls && (
-            <div className="roadmap-arrows">
-              <button
-                type="button"
-                aria-label="Previous step"
-                onClick={() => scrollByCard(-1)}
-                disabled={!canPrev}
-                className="roadmap-arrow"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
-              </button>
-              <button
-                type="button"
-                aria-label="Next step"
-                onClick={() => scrollByCard(1)}
-                disabled={!canNext}
-                className="roadmap-arrow"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Horizontal scroll: swipe (touch), drag / wheel / arrows (mouse), ← → keys */}
-        <div
-          ref={scrollerRef}
-          className={`roadmap-scroll${dragging ? ' is-dragging' : ''}`}
-          tabIndex={0}
-          role="region"
-          aria-label="Client success roadmap steps"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onPointerLeave={endDrag}
-          onClickCapture={onClickCapture}
-          onKeyDown={onKeyDown}
-          onDragStart={(e) => e.preventDefault()}
-        >
-          {service.customerServiceRoadmap.map((step, i) => (
-            <div key={step.step} className="roadmap-card">
-              {/* Progress indicator – using a colored bar instead of numbers */}
-              <div style={{
-                width: '40px',
-                height: '4px',
-                background: ac,
-                borderRadius: '2px',
-                marginBottom: '20px',
-                opacity: Math.min(1, 0.7 + (i * 0.1)),
-              }} />
-              <p style={{
-                fontSize: '16px',
-                fontWeight: 500,
-                color: '#C8DAEA',
-                marginBottom: '12px',
-              }}>
-                {step.title}
-              </p>
-              <p style={{
-                fontSize: '13px',
-                lineHeight: 1.6,
-                color: '#7A9ABE',
-                margin: 0,
-              }}>
-                {step.description}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        {showControls && (
-          <div className="roadmap-progress" aria-hidden="true">
-            <div style={{ width: `${Math.max(12, progress * 100)}%` }} />
-          </div>
-        )}
-      </div>
-      <style>{`
-        .roadmap-head {
-          display: flex;
-          align-items: flex-end;
-          justify-content: space-between;
-          gap: 16px;
-          margin-bottom: 40px;
-        }
-        .roadmap-arrows { display: flex; gap: 10px; flex-shrink: 0; }
-        .roadmap-arrow {
-          width: 42px;
-          height: 42px;
-          border-radius: 10px;
-          border: 1.5px solid rgba(147,197,253,0.35);
-          background: transparent;
-          color: #C8DAEA;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          transition: background 0.2s, border-color 0.2s, opacity 0.2s;
-        }
-        .roadmap-arrow:hover:not(:disabled) {
-          background: rgba(147,197,253,0.12);
-          border-color: rgba(147,197,253,0.7);
-        }
-        .roadmap-arrow:disabled { opacity: 0.3; cursor: default; }
-        .roadmap-arrow:focus-visible { outline: 2px solid #93C5FD; outline-offset: 2px; }
-
-        .roadmap-scroll {
-          display: flex;
-          gap: 24px;
-          overflow-x: auto;
-          overflow-y: hidden;
-          padding: 6px 0 10px;
-          scrollbar-width: none;
-          -ms-overflow-style: none;
-          scroll-snap-type: x mandatory;
-          scroll-padding-left: 0;
-          overscroll-behavior-x: contain;
-          -webkit-overflow-scrolling: touch;
-          touch-action: pan-x pan-y;
-          cursor: grab;
-          user-select: none;
-          -webkit-user-select: none;
-        }
-        .roadmap-scroll:focus-visible { outline: 2px solid rgba(147,197,253,0.6); outline-offset: 4px; border-radius: 6px; }
-        .roadmap-scroll.is-dragging { cursor: grabbing; scroll-snap-type: none; }
-        .roadmap-scroll.is-dragging .roadmap-card { pointer-events: none; }
-        .roadmap-scroll::-webkit-scrollbar { display: none; }
-
-        .roadmap-card {
-          flex: 0 0 280px;
-          background: #0F2647;
-          border-radius: 6px;
-          padding: 24px;
-          scroll-snap-align: start;
-          transition: transform 0.2s, background 0.2s;
-        }
-        @media (hover: hover) {
-          .roadmap-card:hover { transform: translateY(-4px); background: #143256; }
-        }
-
-        .roadmap-progress {
-          margin-top: 18px;
-          height: 3px;
-          border-radius: 2px;
-          background: rgba(147,197,253,0.12);
-          overflow: hidden;
-        }
-        .roadmap-progress > div {
-          height: 100%;
-          background: #93C5FD;
-          border-radius: 2px;
-          transition: width 0.15s linear;
-        }
-
-        @media (max-width: 1024px) {
-          .roadmap-card { flex-basis: 260px; }
-        }
-        @media (max-width: 640px) {
-          .roadmap-head { margin-bottom: 28px; }
-          .roadmap-arrows { display: none; }
-          .roadmap-scroll { gap: 14px; }
-          .roadmap-card { flex-basis: 80%; padding: 20px; }
-        }
-      `}</style>
-    </section>
-  );
-};
-
-// ════════════════════════════════════════════════════════════════
-// TRUST STRIP – RESPONSIVE GRID COLLAPSE ON MOBILE/TABLET
-// ════════════════════════════════════════════════════════════════
-
-const FIRM_PILLARS = [
-  {
-    icon: (
-      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-      </svg>
-    ),
-    label: 'Structured methodology',
-    detail: 'Proven frameworks, applied with rigour',
-  },
-  {
-    icon: (
-      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
-      </svg>
-    ),
-    label: 'Focused execution',
-    detail: 'Defined scope, no scope creep, clear timelines',
-  },
-  {
-    icon: (
-      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-      </svg>
-    ),
-    label: 'Outcome orientation',
-    detail: 'Measured by decisions enabled, not hours billed',
-  },
-  {
-    icon: (
-      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-      </svg>
-    ),
-    label: 'Senior‑only teams',
-    detail: 'No junior analysts on client‑facing work',
-  },
-];
-
-const TrustStrip: FC<{ service: RaiseCapitalData }> = ({ service }) => {
-  const rgb = service.accentColorRgb;
-  const ac = service.accentColor;
-
-  return (
-    <section
-      className="svc-py-64"
-      style={{
-        backgroundColor: '#071829',
-      }}
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div style={{ marginBottom: '40px' }}>
-          <span style={{
-            fontSize: '13px',
-            fontWeight: 500,
-            color: `rgba(${rgb},0.6)`,
-          }}>
-            Why Sarsen Strategy Partners
-          </span>
-        </div>
-
-        {/* No lines – each pillar stands independently with subtle rounded corners */}
-        <div className="svc-trust-grid">
-          {FIRM_PILLARS.map((p, i) => (
-            <div
-              key={i}
-              style={{
-                background: '#0F2647',
-                borderRadius: '8px',
-                padding: '28px 24px',
-                transition: 'background 0.2s, transform 0.2s',
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.background = '#143256';
-                e.currentTarget.style.transform = 'translateY(-2px)';
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.background = '#0F2647';
-                e.currentTarget.style.transform = 'translateY(0)';
-              }}
-            >
-              <div style={{
-                color: ac,
-                marginBottom: '14px',
-                opacity: 0.8,
-              }}>
-                {p.icon}
-              </div>
-              <p style={{
-                fontSize: '13px',
-                fontWeight: 600,
-                color: '#C8D8EA',
-                marginBottom: '6px',
-              }}>
-                {p.label}
-              </p>
-              <p style={{
-                fontSize: '12px',
-                lineHeight: 1.6,
-                color: '#4E6F8E',
-              }}>
-                {p.detail}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-};
-
-// ════════════════════════════════════════════════════════════════
-// TARGET BANNER – already responsive via Tailwind grid classes
-// ════════════════════════════════════════════════════════════════
-
-const TargetBanner: FC<{ service: RaiseCapitalData; onBuy: () => void }> = ({ service, onBuy }) => {
-  const rgb = service.accentColorRgb;
-
-  return (
-    <section
-      className="px-4 sm:px-6 lg:px-8 py-12 sm:py-16"
-      style={{ backgroundColor: '#0A1E3D' }}
-    >
-      <div className="max-w-7xl mx-auto">
-        <div className="grid md:grid-cols-3 gap-4 sm:gap-6">
-          <div
-            className="md:col-span-2 rounded-md p-6 sm:p-8"
-            style={{ backgroundColor: '#132B47' }}
-          >
-            <p className="text-sm mb-3 text-blue-300/70">
-              Targeted for
-            </p>
-            <p className="text-lg text-white">
-              {service.targetedFor}
-            </p>
-
-            {service.googleSheetsNote && (
-              <div style={{
-                marginTop: '20px',
-                padding: '12px 16px',
-                borderRadius: '6px',
-                background: `rgba(${rgb},0.05)`,
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '10px',
-              }}>
-                <svg width="14" height="14" fill="none" stroke={service.accentColor} viewBox="0 0 24 24" style={{ flexShrink: 0, marginTop: '2px', opacity: 0.7 }}>
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <p style={{ fontSize: '12px', lineHeight: 1.6, color: '#5A7EA0', margin: 0 }}>
-                  {service.googleSheetsNote}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div
-            className="rounded-md p-6 sm:p-8 flex flex-col justify-between"
-            style={{
-              background: `linear-gradient(145deg, rgba(${rgb},0.12) 0%, rgba(${rgb},0.04) 100%)`,
-            }}
-          >
-            <div>
-              <p className="text-sm mb-2 text-blue-300/70">
-                Investment
-              </p>
-              <p className="text-3xl mb-1 text-white">
-                {service.priceDisplay}
-              </p>
-              <p className="text-xs mb-2 text-gray-400">
-                Taxes Included
-              </p>
-
-            </div>
-            <button
-              onClick={onBuy}
-              className="bg-white text-[#002855] hover:shadow-md transition-shadow w-full flex items-center justify-center gap-1.5"
-              style={{
-                padding: '12px',
-                borderRadius: '6px',
-                fontSize: '0.9rem',
-                fontWeight: 700,
-                border: 'none',
-                cursor: 'pointer',
-              }}
-            >
-              Get Started
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-};
-
-// ════════════════════════════════════════════════════════════════
-// NEW — LEARNING BENTO: GENERAL MISTAKES FOUNDERS MAKE WHILE
-// FUNDRAISING + HOW SARSEN WORKS (flat fee, associate, referral)
-// ════════════════════════════════════════════════════════════════
-
-const LearningBentoSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
-  const rgb = service.accentColorRgb;
-  const cards = service.learningPoints;
-  if (!cards || cards.length === 0) return null;
+  if (!needs) return null;
 
   return (
     <section className="svc-py-72" style={{ backgroundColor: '#061528' }}>
       <style>{`
-        .rc-bento {
+        .rc-ev-grid {
           display: grid;
-          grid-template-columns: repeat(6, 1fr);
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-areas:
+            "a a b b"
+            "a a c d"
+            "e f g g";
           gap: 20px;
         }
-        .rc-bento-card {
-          border: 1.5px solid rgba(255,255,255,0.14);
-          border-radius: 10px;
-          padding: 28px;
+        .rc-ev-card {
+          position: relative;
+          overflow: hidden;
           display: flex;
           flex-direction: column;
-          transition: border-color 0.2s, transform 0.2s;
+          gap: 10px;
+          background: #0F2647;
+          border: 1.5px solid rgba(255,255,255,0.1);
+          border-radius: 10px;
+          padding: 26px;
+          transition: border-color 0.25s, transform 0.25s;
         }
-        .rc-bento-card:hover {
-          border-color: rgba(147,197,253,0.45);
-          transform: translateY(-2px);
+        .rc-ev-card:hover { border-color: rgba(147,197,253,0.4); transform: translateY(-2px); }
+        .rc-ev-lead {
+          justify-content: flex-end;
+          background: linear-gradient(145deg, rgba(96,165,250,0.16) 0%, rgba(96,165,250,0.03) 100%);
+          border-color: rgba(147,197,253,0.4);
+          padding: 32px;
         }
-        .rc-bento-hero  { grid-column: span 4; grid-row: span 2; background: #0A1E3D; }
-        .rc-bento-tall  { grid-column: span 2; grid-row: span 2; background: #0A1E3D; }
-        .rc-bento-small { grid-column: span 2; background: #0F2647; border-color: transparent; }
-
+        .rc-ev-lead::before {
+          content: '';
+          position: absolute;
+          top: -90px; right: -90px;
+          width: 300px; height: 300px;
+          border-radius: 50%;
+          border: 1.5px dashed rgba(147,197,253,0.3);
+          box-shadow: inset 0 0 0 38px rgba(147,197,253,0.04), inset 0 0 0 39px rgba(147,197,253,0.18);
+          pointer-events: none;
+        }
+        .rc-ev-wide { background: linear-gradient(145deg, rgba(96,165,250,0.10) 0%, rgba(96,165,250,0.02) 100%); border-color: rgba(147,197,253,0.3); }
+        .rc-ev-chip { position: relative; font-size: 12px; font-weight: 500; color: #7A9ABE; }
+        .rc-ev-title { position: relative; margin: 0; font-size: 17px; font-weight: 500; line-height: 1.3; color: #E8EEF5; }
+        .rc-ev-lead .rc-ev-title { font-size: clamp(1.4rem, 2.1vw, 1.9rem); font-weight: 400; max-width: 460px; }
+        .rc-ev-body { position: relative; margin: 0; font-size: 13.5px; line-height: 1.65; color: #8BAAC8; }
+        .rc-ev-lead .rc-ev-body { font-size: 14.5px; max-width: 460px; }
         @media (max-width: 1024px) {
-          .rc-bento { grid-template-columns: repeat(2, 1fr); }
-          .rc-bento-hero { grid-column: span 2; grid-row: auto; }
-          .rc-bento-tall { grid-column: span 2; grid-row: auto; }
-          .rc-bento-small { grid-column: span 1; }
-          .rc-bento-small:last-child { grid-column: span 2; }
+          .rc-ev-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-areas: "a a" "b b" "c d" "e f" "g g";
+          }
+          .rc-ev-lead { min-height: 320px; }
         }
         @media (max-width: 640px) {
-          .rc-bento { grid-template-columns: 1fr; gap: 14px; }
-          .rc-bento-hero, .rc-bento-tall, .rc-bento-small,
-          .rc-bento-small:last-child { grid-column: span 1; }
-          .rc-bento-card { padding: 22px; }
+          .rc-ev-grid {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas: "a" "b" "c" "d" "e" "f" "g";
+          }
+          .rc-ev-card { padding: 22px; }
+          .rc-ev-lead { padding: 24px; min-height: 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rc-ev-card { transition: none; }
+          .rc-ev-card:hover { transform: none; }
         }
       `}</style>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div style={{ marginBottom: '20px' }}>
-          <span style={{ fontSize: '13px', fontWeight: 500, color: `rgba(${rgb},0.6)` }}>
-            Before you raise
-          </span>
+          <span style={{ fontSize: '13px', fontWeight: 500, color: `rgba(${rgb},0.6)` }}>{needs.eyebrow}</span>
         </div>
-        <h2 style={{
-          fontSize: 'clamp(1.6rem, 3vw, 2.4rem)',
-          fontWeight: 300,
-          lineHeight: 1.2,
-          color: '#E2EBF5',
-          marginBottom: '40px',
-        }}>
-          The mistakes that cost<br />
-          <span style={{ color: '#93C5FD' }}>founders their round.</span>
+        <h2 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.6rem)', fontWeight: 300, lineHeight: 1.2, color: '#E2EBF5', margin: '0 0 12px' }}>
+          {needs.heading}<br />
+          <span style={{ color: '#93C5FD' }}>{needs.headingAccent}</span>
         </h2>
+        <p style={{ fontSize: '14px', lineHeight: 1.7, color: '#7A9ABE', maxWidth: '520px', margin: '0 0 36px' }}>
+          {needs.intro}
+        </p>
 
-        <div className="rc-bento">
-          {cards.map((c) => {
-            const isMistake = c.tone === 'mistake';
-            return (
-              <div key={c.id} className={`rc-bento-card rc-bento-${c.size}`}>
-                <span style={{
-                  alignSelf: 'flex-start',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  borderRadius: '6px',
-                  padding: '4px 10px',
-                  background: isMistake ? 'rgba(248,113,113,0.12)' : 'rgba(147,197,253,0.12)',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  color: isMistake ? '#FCA5A5' : '#BFDBFE',
-                  marginBottom: '18px',
-                }}>
-                  <span style={{
-                    width: '5px', height: '5px', borderRadius: '50%',
-                    background: isMistake ? '#FCA5A5' : '#93C5FD',
-                  }} />
-                  {c.eyebrow}
-                </span>
-
-                <p style={{
-                  fontSize: c.size === 'hero' ? 'clamp(1.3rem, 2vw, 1.75rem)' : c.size === 'tall' ? '1.3rem' : '17px',
-                  fontWeight: c.size === 'small' ? 500 : 400,
-                  color: '#E8EEF5',
-                  margin: '0 0 12px',
-                  lineHeight: 1.25,
-                }}>
-                  {c.title}
-                </p>
-
-                <p style={{
-                  fontSize: c.size === 'small' ? '13px' : '14px',
-                  lineHeight: 1.7,
-                  color: '#7A9ABE',
-                  margin: 0,
-                  maxWidth: c.size === 'hero' ? '620px' : undefined,
-                }}>
-                  {c.body}
-                </p>
-
-                {c.points && c.points.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '20px' }}>
-                    {c.points.map((pt, i) => (
-                      <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                        <CrossBox />
-                        <p style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#C8DAEA', margin: 0 }}>{pt}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {c.callout && (
-                  <div style={{
-                    marginTop: 'auto',
-                    paddingTop: '24px',
-                  }}>
-                    <div style={{
-                      borderRadius: '8px',
-                      background: '#0F2647',
-                      padding: '14px 18px',
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '10px',
-                    }}>
-                      <TickBox size={20} bg="rgba(147,197,253,0.15)" marginTop={2} />
-                      <p style={{ fontSize: '14px', lineHeight: 1.6, color: '#E2EBF5', margin: 0 }}>
-                        {c.callout}
-                      </p>
+        <div className="rc-ev-grid">
+          {needs.cards.map((c, i) => (
+            <article
+              key={c.title}
+              className={`rc-ev-card${i === 0 ? ' rc-ev-lead' : ''}${i === 1 || i === 6 ? ' rc-ev-wide' : ''}`}
+              style={{ gridArea: NEEDS_AREAS[i] }}
+            >
+              <span className="rc-ev-chip">{c.chip}</span>
+              <h3 className="rc-ev-title">{c.title}</h3>
+              <p className="rc-ev-body">{c.body}</p>
+              {i === 0 && c.points && (
+                <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px' }}>
+                  {c.points.map((pt) => (
+                    <div key={pt} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                      <TickBox size={18} bg="rgba(147,197,253,0.15)" />
+                      <span style={{ fontSize: '13.5px', lineHeight: 1.5, color: '#C8DAEA' }}>{pt}</span>
                     </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                  ))}
+                </div>
+              )}
+            </article>
+          ))}
         </div>
       </div>
     </section>
   );
 };
+
+
+// ════════════════════════════════════════════════════════════════
+// SECTION 7 — "DELIVERED IN STEPS"  (bento: 4 × 3, six boxes, fully filled)
+//   s1 s1 s2 s3
+//   s1 s1 s4 s3
+//   s5 s5 s6 s6
+// ════════════════════════════════════════════════════════════════
+
+const StepsBentoSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
+  const steps = service.steps;
+  const rgb = service.accentColorRgb;
+  if (!steps) return null;
+
+  const roadmap = service.customerServiceRoadmap.slice(0, 6);
+  const phases = service.programStructure ?? [];
+  const pick = (arr: string[] | undefined, idx: number[]) => (arr ?? []).filter((_, i) => idx.includes(i));
+  const extra: Record<number, string[]> = {
+    0: pick(phases[0]?.points, [0, 1, 3, 6]),
+    2: pick(phases[1]?.points, [1, 2, 3]),
+  };
+  const callout = phases.find((p) => p.callout)?.callout;
+
+  return (
+    <section className="svc-py-72" style={{ backgroundColor: '#0A1E3D' }}>
+      <style>{`
+        .rc-st-grid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-areas:
+            "s1 s1 s2 s3"
+            "s1 s1 s4 s3"
+            "s5 s5 s6 s6";
+          gap: 20px;
+        }
+        .rc-st-card {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          background: #0F2647;
+          border: 1.5px solid rgba(255,255,255,0.1);
+          border-radius: 10px;
+          padding: 26px;
+          transition: border-color 0.25s, transform 0.25s;
+        }
+        .rc-st-card:hover { border-color: rgba(147,197,253,0.4); transform: translateY(-2px); }
+        .rc-st-lead {
+          justify-content: space-between;
+          background: linear-gradient(145deg, rgba(96,165,250,0.16) 0%, rgba(96,165,250,0.03) 100%);
+          border-color: rgba(147,197,253,0.4);
+          padding: 32px;
+        }
+        .rc-st-num { font-size: 2.2rem; font-weight: 300; line-height: 1; color: rgba(147,197,253,0.55); margin: 0 0 6px; }
+        .rc-st-lead .rc-st-num { font-size: clamp(3.4rem, 6vw, 5rem); }
+        .rc-st-title { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.3; color: #E8EEF5; }
+        .rc-st-lead .rc-st-title { font-size: clamp(1.4rem, 2.1vw, 1.9rem); font-weight: 400; }
+        .rc-st-body { margin: 0; font-size: 13.5px; line-height: 1.65; color: #8BAAC8; }
+        .rc-st-lead .rc-st-body { font-size: 14.5px; }
+        .rc-st-points { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+        .rc-st-pt { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; line-height: 1.5; color: #C8DAEA; }
+        .rc-st-dot { width: 5px; height: 5px; min-width: 5px; border-radius: 50%; background: #93C5FD; margin-top: 7px; }
+        .rc-st-callout {
+          margin-top: auto;
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          padding: 14px 16px;
+          border-radius: 8px;
+          background: rgba(96,165,250,0.1);
+          border: 1px solid rgba(147,197,253,0.25);
+        }
+        .rc-st-stat { font-size: 2rem; font-weight: 300; line-height: 1; color: #E2EBF5; }
+        .rc-st-badge {
+          align-self: flex-start;
+          font-size: 12px;
+          font-weight: 600;
+          color: #0A1E3D;
+          background: #93C5FD;
+          border-radius: 999px;
+          padding: 4px 12px;
+        }
+        @media (max-width: 1024px) {
+          .rc-st-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-areas: "s1 s1" "s2 s3" "s4 s4" "s5 s5" "s6 s6";
+          }
+        }
+        @media (max-width: 640px) {
+          .rc-st-grid {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas: "s1" "s2" "s3" "s4" "s5" "s6";
+          }
+          .rc-st-card { padding: 22px; }
+          .rc-st-lead { padding: 24px; }
+          .rc-st-callout { flex-direction: column; align-items: flex-start; gap: 8px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rc-st-card { transition: none; }
+          .rc-st-card:hover { transform: none; }
+        }
+      `}</style>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div style={{ marginBottom: '20px' }}>
+          <span style={{ fontSize: '13px', fontWeight: 500, color: `rgba(${rgb},0.6)` }}>{steps.eyebrow}</span>
+        </div>
+        <h2 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.6rem)', fontWeight: 300, lineHeight: 1.2, color: '#E2EBF5', margin: '0 0 36px' }}>
+          {steps.heading}<br />
+          <span style={{ color: '#93C5FD' }}>{steps.headingAccent}</span>
+        </h2>
+
+        <div className="rc-st-grid">
+          {roadmap.map((s, i) => (
+            <article
+              key={s.step}
+              className={`rc-st-card${i === 0 ? ' rc-st-lead' : ''}`}
+              style={{ gridArea: `s${i + 1}` }}
+            >
+              <div>
+                <p className="rc-st-num">{String(s.step).padStart(2, '0')}</p>
+                <h3 className="rc-st-title">{s.title}</h3>
+              </div>
+              <p className="rc-st-body">{s.description}</p>
+
+              {extra[i] && extra[i].length > 0 && (
+                <div className="rc-st-points">
+                  {extra[i].map((pt) => (
+                    <div key={pt} className="rc-st-pt">
+                      <span className="rc-st-dot" aria-hidden="true" />
+                      <span>{pt}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {i === 4 && callout && (
+                <div className="rc-st-callout">
+                  <span className="rc-st-stat">{callout.stat}</span>
+                  <span style={{ fontSize: '12.5px', lineHeight: 1.5, color: '#C8DAEA' }}>{callout.text}</span>
+                </div>
+              )}
+
+              {i === 5 && <span className="rc-st-badge">{service.sCurve.end.day} · funding-ready</span>}
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+
+// ════════════════════════════════════════════════════════════════
+// FAQ — answers the objections that stop a founder at the pay button.
+// Native <details>: accessible, no JS, works everywhere.
+// ════════════════════════════════════════════════════════════════
+
+const FaqSection: FC<{ service: RaiseCapitalData }> = ({ service }) => {
+  const items = service.faq;
+  const rgb = service.accentColorRgb;
+  if (!items || items.length === 0) return null;
+
+  return (
+    <section className="svc-py-72" style={{ backgroundColor: '#061528' }}>
+      <style>{`
+        .rc-faq { max-width: 820px; display: flex; flex-direction: column; gap: 12px; }
+        .rc-faq details {
+          background: #0F2647;
+          border: 1.5px solid rgba(255,255,255,0.12);
+          border-radius: 10px;
+          transition: border-color 0.2s;
+        }
+        .rc-faq details[open] { border-color: rgba(147,197,253,0.45); }
+        .rc-faq summary {
+          list-style: none;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          padding: 18px 20px;
+          font-size: 15px;
+          font-weight: 500;
+          line-height: 1.4;
+          color: #E2EBF5;
+        }
+        .rc-faq summary::-webkit-details-marker { display: none; }
+        .rc-faq summary:focus-visible { outline: 2px solid #93C5FD; outline-offset: 2px; border-radius: 10px; }
+        .rc-faq-icon { flex-shrink: 0; color: #93C5FD; transition: transform 0.25s; }
+        .rc-faq details[open] .rc-faq-icon { transform: rotate(45deg); }
+        .rc-faq-a { padding: 0 20px 20px; font-size: 14px; line-height: 1.7; color: #8BAAC8; }
+        .rc-faq-a p { margin: 0 0 12px; }
+        .rc-faq-a p:last-child { margin-bottom: 0; }
+        @media (prefers-reduced-motion: reduce) { .rc-faq-icon { transition: none; } }
+      `}</style>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div style={{ marginBottom: '20px' }}>
+          <span style={{ fontSize: '13px', fontWeight: 500, color: `rgba(${rgb},0.6)` }}>Questions</span>
+        </div>
+        <h2 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.4rem)', fontWeight: 300, lineHeight: 1.2, color: '#E2EBF5', marginBottom: '36px' }}>
+          Asked before<br />
+          <span style={{ color: '#93C5FD' }}>every enrolment.</span>
+        </h2>
+        <div className="rc-faq">
+          {items.map((f, i) => (
+            <details key={f.q} open={i === 0}>
+              <summary>
+                <span>{f.q}</span>
+                <svg className="rc-faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </summary>
+              <div className="rc-faq-a">
+                {f.a.split('\n\n').map((para) => {
+                  const m = para.match(/^(Mistake \d+):\s*([\s\S]*)$/);
+                  return (
+                    <p key={para}>
+                      {m ? (
+                        <>
+                          <strong style={{ color: '#E2EBF5', fontWeight: 600 }}>{m[1]}:</strong> {m[2]}
+                        </>
+                      ) : (
+                        para
+                      )}
+                    </p>
+                  );
+                })}
+              </div>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
 
 // ════════════════════════════════════════════════════════════════
 // FINAL CTA
@@ -2129,21 +1557,12 @@ const FinalCTA: FC<{ service: RaiseCapitalData; onBuy: () => void }> = ({ servic
   const ac = service.accentColor;
 
   return (
-    <section
-      className="svc-py-80"
-      style={{
-        backgroundColor: '#061528',
-      }}
-    >
+    <section className="svc-py-80" style={{ backgroundColor: '#0A1E3D' }}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="rc-cta-grid">
           <div>
             <div style={{ marginBottom: '20px' }}>
-              <span style={{
-                fontSize: '13px',
-                fontWeight: 500,
-                color: `rgba(${rgb},0.6)`,
-              }}>
+              <span style={{ fontSize: '13px', fontWeight: 500, color: `rgba(${rgb},0.6)` }}>
                 Ready to raise?
               </span>
             </div>
@@ -2158,76 +1577,112 @@ const FinalCTA: FC<{ service: RaiseCapitalData; onBuy: () => void }> = ({ servic
               Stop sending cold emails.<br />
               <span style={{ color: ac }}>Start raising with a plan.</span>
             </h2>
-            <p style={{
-              fontSize: '14px',
-              lineHeight: 1.7,
-              color: '#4E6F8E',
-              maxWidth: '480px',
-            }}>
-              Enrol in under five minutes. One of our associates will reach out within 24 hours to understand your raise and schedule your first session.
+            <p style={{ fontSize: '14px', lineHeight: 1.7, color: '#7A9ABE', maxWidth: '480px', margin: '0 0 28px' }}>
+              Every month of silence is a month of runway. Enrol in under five minutes – an associate contacts you within 24 hours to understand your raise and book your first session.
             </p>
-
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '20px',
-              marginTop: '28px',
-            }}>
-              {[
-                'One flat fee – no success fee',
-                'Secure payment via Razorpay',
-                'Response within 24 hours',
-              ].map((t, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <TickBox size={16} bg={`rgba(${rgb},0.15)`} marginTop={0} />
-                  <span style={{ fontSize: '12.5px', color: '#7A9ABE', lineHeight: 1.4 }}>{t}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* <div style={{
-            flexShrink: 0,
-            padding: '36px',
-            borderRadius: '6px',
-            background: `rgba(${rgb},0.06)`,
-            textAlign: 'center',
-            minWidth: '240px',
-          }}>
-            <p style={{ fontSize: '11px', color: `rgba(${rgb},0.5)`, marginBottom: '8px' }}>
-              Total investment
-            </p>
-            <p style={{ fontSize: '2rem', fontWeight: 300, color: '#E2EBF5', marginBottom: '4px' }}>
-              {service.priceDisplay}
-            </p>
-
             <button
               onClick={onBuy}
+              className="bg-white text-[#002855] hover:shadow-md transition-shadow w-full sm:w-auto"
               style={{
-                width: '100%',
-                padding: '14px 24px',
+                padding: '14px 32px',
                 borderRadius: '6px',
-                background: '#FFFFFF',
-                color: '#002855',
-                fontSize: '0.9rem',
+                fontSize: '0.95rem',
                 fontWeight: 700,
                 border: 'none',
                 cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
               }}
             >
-              Begin
+              Get Started
             </button>
-            <p style={{ fontSize: '11px', color: '#2E4A63', marginTop: '12px' }}>
-              Response within 24 hours
+            <p style={{ fontSize: '12px', color: '#5A7EA0', margin: '14px 0 0' }}>
+              {service.priceDisplay} · taxes included · one flat fee · secure payment via Razorpay
             </p>
-          </div> */}
+          </div>
         </div>
       </div>
     </section>
+  );
+};
+
+
+// ════════════════════════════════════════════════════════════════
+// NEW — STICKY CTA (phones & tablets only)
+// Slides up after the hero, slides away near the page end and
+// while the purchase modal is open.
+// ════════════════════════════════════════════════════════════════
+
+const StickyCTA: FC<{ service: RaiseCapitalData; onBuy: () => void; hidden?: boolean }> = ({ service, onBuy, hidden }) => {
+  const [show, setShow] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setShow(y > 640 && y < max - 720);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
+  const visible = show && !hidden;
+
+  return (
+    <div className={`rc-sticky${visible ? ' rc-sticky-on' : ''}`} aria-hidden={!visible}>
+      <style>{`
+        .rc-sticky { display: none; }
+        @media (max-width: 1023px) {
+          .rc-sticky {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            position: fixed;
+            left: 0; right: 0; bottom: 0;
+            z-index: 40;
+            padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+            background: rgba(6,21,40,0.92);
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid rgba(147,197,253,0.2);
+            transform: translateY(110%);
+            transition: transform 0.35s cubic-bezier(0.22,1,0.36,1);
+          }
+          .rc-sticky.rc-sticky-on { transform: translateY(0); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rc-sticky { transition: none; }
+        }
+      `}</style>
+      <div style={{ minWidth: 0 }}>
+        <p style={{ fontSize: '13px', fontWeight: 600, color: '#E2EBF5', margin: 0 }}>
+          {service.title} · {service.priceDisplay}
+        </p>
+        <p style={{ fontSize: '11.5px', color: '#7A9ABE', margin: '2px 0 0' }}>
+          {service.duration} · flat fee
+        </p>
+      </div>
+      <button
+        onClick={onBuy}
+        tabIndex={visible ? 0 : -1}
+        className="bg-white text-[#002855]"
+        style={{
+          padding: '11px 22px',
+          borderRadius: '6px',
+          fontSize: '0.9rem',
+          fontWeight: 700,
+          border: 'none',
+          cursor: 'pointer',
+          flexShrink: 0,
+        }}
+      >
+        Get Started
+      </button>
+    </div>
   );
 };
 
@@ -2428,21 +1883,19 @@ export default function RaiseCapitalPage({ service }: RaiseCapitalPageProps): Re
         {service && (
           <>
             <PageHero service={service} onBuy={openModal} />
-            <LearningBentoSection service={service} />
-            <ExcerptSection service={service} />
-            <ListApproachSection service={service} />
+            <PlanBentoSection service={service} />
+            <CapitalSection service={service} />
             <SCurveSection service={service} />
-            <CoreServicesSection service={service} />
-            <DeliverablesSection service={service} />
-            <ProgramStructureSection service={service} />
-            {service.flexibleServices && <FlexibleServicesSection service={service} />}
-            <RoadmapSection service={service} />
-            <TrustStrip service={service} />
-            <TargetBanner service={service} onBuy={openModal} />
+            <MidCTA service={service} onBuy={openModal} />
+            <NeedsBentoSection service={service} />
+            <StepsBentoSection service={service} />
+            <FaqSection service={service} />
             <FinalCTA service={service} onBuy={openModal} />
           </>
         )}
       </main>
+
+      <StickyCTA service={service} onBuy={openModal} hidden={modalOpen} />
 
       <PurchaseModal service={service} isOpen={modalOpen} onClose={closeModal} />
     </>
